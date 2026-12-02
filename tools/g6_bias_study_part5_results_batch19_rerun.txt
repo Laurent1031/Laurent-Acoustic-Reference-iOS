@@ -1,0 +1,40 @@
+====================================================================================================
+PART 5 — cosine-fit refinement vs shipped parabolic (all f32fft pipeline)
+====================================================================================================
+sine 440       shipped med=-0.000 max=0.004 | cos med=-0.000 max=0.004 | cos2 med=-0.000 max=0.004
+sine 442       shipped med=-0.001 max=0.001 | cos med=-0.000 max=0.001 | cos2 med=-0.000 max=0.001
+harm 55        shipped med=+0.000 max=0.001 | cos med=+0.000 max=0.001 | cos2 med=+0.000 max=0.001
+harm 110       shipped med=+0.000 max=0.001 | cos med=+0.000 max=0.001 | cos2 med=+0.000 max=0.001
+harm 196       shipped med=+0.000 max=0.005 | cos med=+0.000 max=0.005 | cos2 med=+0.000 max=0.005
+harm 220       shipped med=+0.001 max=0.004 | cos med=+0.001 max=0.004 | cos2 med=+0.001 max=0.004
+harm 440       shipped med=+0.005 max=0.007 | cos med=+0.005 max=0.007 | cos2 med=+0.005 max=0.007
+harm 880       shipped med=-0.025 max=0.031 | cos med=-0.022 max=0.028 | cos2 med=-0.022 max=0.028
+harm 1046.5    shipped med=-0.062 max=0.087 | cos med=-0.055 max=0.080 | cos2 med=-0.055 max=0.080
+harm 1191      shipped med=+0.151 max=0.157 | cos med=+0.134 max=0.140 | cos2 med=+0.135 max=0.140
+harm 1318.5    shipped med=+0.150 max=0.153 | cos med=+0.133 max=0.135 | cos2 med=+0.133 max=0.136
+harm 1416      shipped med=-0.123 max=0.149 | cos med=-0.109 max=0.136 | cos2 med=-0.109 max=0.136
+harm G6        shipped med=-0.274 max=0.293 | cos med=-0.244 max=0.262 | cos2 med=-0.243 max=0.262
+harm 1589      shipped med=+0.324 max=0.329 | cos med=+0.288 max=0.293 | cos2 med=+0.289 max=0.293
+harm 1760      shipped med=+0.477 max=0.494 | cos med=+0.423 max=0.440 | cos2 med=+0.424 max=0.441
+harm 1783      shipped med=-0.179 max=0.208 | cos med=-0.159 max=0.189 | cos2 med=-0.159 max=0.189
+harm 1888      shipped med=+0.379 max=0.386 | cos med=+0.333 max=0.340 | cos2 med=+0.335 max=0.342
+harm 1975.5    shipped med=+0.680 max=0.684 | cos med=+0.601 max=0.605 | cos2 med=+0.603 max=0.607
+harm 2000      shipped med=-0.034 max=0.035 | cos med=-0.035 max=0.035 | cos2 med=-0.035 max=0.035
+sine 1046.5    shipped med=-0.007 max=0.010 | cos med=-0.000 max=0.003 | cos2 med=+0.000 max=0.003
+sine G6        shipped med=-0.031 max=0.033 | cos med=-0.001 max=0.003 | cos2 med=-0.000 max=0.002
+sine 1760      shipped med=+0.054 max=0.058 | cos med=-0.001 max=0.005 | cos2 med=+0.000 max=0.004
+sine 1975.5    shipped med=+0.076 max=0.087 | cos med=-0.003 max=0.012 | cos2 med=-0.001 max=0.010
+clarinet 233   shipped med=+0.000 max=0.004 | cos med=+0.000 max=0.004 | cos2 med=+0.000 max=0.004
+clarinet G6~   shipped med=-0.494 max=0.509 | cos med=-0.463 max=0.478 | cos2 med=-0.462 max=0.477
+H2>H1 220      shipped med=+0.000 max=0.003 | cos med=+0.000 max=0.003 | cos2 med=+0.000 max=0.003
+H2>H1 G6~      shipped med=-0.168 max=0.180 | cos med=-0.138 max=0.150 | cos2 med=-0.137 max=0.149
+
+--- SNR 20 dB + inharmonicity ---
+harm   440.00 +20dB shipped med=-0.141 max=0.510 | cos med=-0.142 max=0.510
+harm  1567.98 +20dB shipped med=-0.273 max=0.401 | cos med=-0.243 max=0.370
+B=0.0001 f=  440.00      shipped med=+0.687 max=0.697 | cos med=+0.687 max=0.696
+B=0.0001 f= 1567.98      shipped med=+0.406 max=0.415 | cos med=+0.435 max=0.443
+B=0.0003 f=  440.00      shipped med=+2.048 max=2.063 | cos med=+2.048 max=2.063
+B=0.0003 f= 1567.98      shipped med=+1.786 max=1.791 | cos med=+1.810 max=1.815
+
+DONE

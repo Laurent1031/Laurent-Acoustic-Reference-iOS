@@ -15,7 +15,6 @@
 		A10000000000000000000006 /* TunerSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* TunerSettings.swift */; };
 		A10000000000000000000007 /* PitchDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* PitchDetector.swift */; };
 		A10000000000000000000008 /* PitchSmoother.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* PitchSmoother.swift */; };
-		A10000000000000000000009 /* DetectionLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000B /* DetectionLog.swift */; };
 		A1000000000000000000000A /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000C /* AudioEngine.swift */; };
 		A1000000000000000000000C /* TunerTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000E /* TunerTheme.swift */; };
 		A1000000000000000000000D /* TunerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000F /* TunerViewModel.swift */; };
@@ -52,6 +51,12 @@
 		A10000000000000000000047 /* HapticPatternTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000045 /* HapticPatternTable.swift */; };
 		A10000000000000000000048 /* AcousticWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000047 /* AcousticWidgets.swift */; };
 		A10000000000000000000049 /* AcousticWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B10000000000000000000050 /* AcousticWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000052 /* TunerActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000053 /* TunerActivityAttributes.swift */; };
+		A10000000000000000000053 /* TunerActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000053 /* TunerActivityAttributes.swift */; };
+		A10000000000000000000054 /* TunerLiveActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000054 /* TunerLiveActivityController.swift */; };
+		A10000000000000000000055 /* AppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000055 /* AppIntents.swift */; };
+		A10000000000000000000060 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = V10000000000000000000001 /* Localizable.strings */; };
+		A10000000000000000000061 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = V10000000000000000000002 /* Localizable.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -65,7 +70,6 @@
 		B10000000000000000000008 /* TunerSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerSettings.swift; sourceTree = "<group>"; };
 		B10000000000000000000009 /* PitchDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchDetector.swift; sourceTree = "<group>"; };
 		B1000000000000000000000A /* PitchSmoother.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchSmoother.swift; sourceTree = "<group>"; };
-		B1000000000000000000000B /* DetectionLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetectionLog.swift; sourceTree = "<group>"; };
 		B1000000000000000000000C /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
 		B1000000000000000000000E /* TunerTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerTheme.swift; sourceTree = "<group>"; };
 		B1000000000000000000000F /* TunerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerViewModel.swift; sourceTree = "<group>"; };
@@ -103,6 +107,25 @@
 		B10000000000000000000048 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B10000000000000000000049 /* AcousticWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AcousticWidgets.entitlements; sourceTree = "<group>"; };
 		B10000000000000000000050 /* AcousticWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AcousticWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000053 /* TunerActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerActivityAttributes.swift; sourceTree = "<group>"; };
+		B10000000000000000000054 /* TunerLiveActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerLiveActivityController.swift; sourceTree = "<group>"; };
+		B10000000000000000000055 /* AppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIntents.swift; sourceTree = "<group>"; };
+		B10000000000000000000060 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000061 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		B10000000000000000000062 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		B10000000000000000000063 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000064 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000065 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000066 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000067 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000070 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000071 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		B10000000000000000000072 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		B10000000000000000000073 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000074 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000075 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000076 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B10000000000000000000077 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXContainerItemProxy section */
@@ -163,6 +186,7 @@
 				C10000000000000000000007 /* Resources */,
 				B10000000000000000000003 /* Assets.xcassets */,
 				B10000000000000000000004 /* Info.plist */,
+				V10000000000000000000001 /* Localizable.strings */,
 			);
 			path = AcousticReference;
 			sourceTree = "<group>";
@@ -172,7 +196,6 @@
 			children = (
 				B10000000000000000000009 /* PitchDetector.swift */,
 				B1000000000000000000000A /* PitchSmoother.swift */,
-				B1000000000000000000000B /* DetectionLog.swift */,
 				B1000000000000000000000C /* AudioEngine.swift */,
 				B10000000000000000000012 /* ClickSynth.swift */,
 				B10000000000000000000013 /* MetronomeEngine.swift */,
@@ -182,6 +205,7 @@
 				B1000000000000000000001F /* StrobePhaseTracker.swift */,
 				B10000000000000000000021 /* UISoundEngine.swift */,
 				B10000000000000000000044 /* MetronomeLiveActivityController.swift */,
+				B10000000000000000000054 /* TunerLiveActivityController.swift */,
 				B10000000000000000000045 /* HapticPatternTable.swift */,
 			);
 			path = Audio;
@@ -199,6 +223,7 @@
 				B10000000000000000000022 /* L10n.swift */,
 				B10000000000000000000042 /* SharedSnapshot.swift */,
 				B10000000000000000000043 /* MetronomeActivityAttributes.swift */,
+				B10000000000000000000053 /* TunerActivityAttributes.swift */,
 				B10000000000000000000051 /* BackupImporter.swift */,
 			);
 			path = Models;
@@ -219,6 +244,7 @@
 				B10000000000000000000023 /* SettingsView.swift */,
 				B10000000000000000000041 /* ImmersiveTunerView.swift */,
 				B10000000000000000000052 /* BackupImportView.swift */,
+				B10000000000000000000055 /* AppIntents.swift */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -247,6 +273,7 @@
 				B10000000000000000000047 /* AcousticWidgets.swift */,
 				B10000000000000000000048 /* Info.plist */,
 				B10000000000000000000049 /* AcousticWidgets.entitlements */,
+				V10000000000000000000002 /* Localizable.strings */,
 			);
 			path = AcousticWidgets;
 			sourceTree = "<group>";
@@ -329,6 +356,13 @@
 			knownRegions = (
 				en,
 				Base,
+				"zh-Hant",
+				"zh-Hans",
+				ja,
+				ko,
+				de,
+				fr,
+				ru,
 			);
 			mainGroup = C10000000000000000000001;
 			productRefGroup = C10000000000000000000003 /* Products */;
@@ -349,6 +383,7 @@
 				A10000000000000000000003 /* Assets.xcassets in Resources */,
 				A1000000000000000000001C /* instruments.json in Resources */,
 				A10000000000000000000022 /* localization.json in Resources */,
+				A10000000000000000000060 /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -356,6 +391,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000061 /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -373,7 +409,6 @@
 				A10000000000000000000006 /* TunerSettings.swift in Sources */,
 				A10000000000000000000007 /* PitchDetector.swift in Sources */,
 				A10000000000000000000008 /* PitchSmoother.swift in Sources */,
-				A10000000000000000000009 /* DetectionLog.swift in Sources */,
 				A1000000000000000000000A /* AudioEngine.swift in Sources */,
 				A1000000000000000000000C /* TunerTheme.swift in Sources */,
 				A1000000000000000000000D /* TunerViewModel.swift in Sources */,
@@ -404,6 +439,9 @@
 				A10000000000000000000051 /* BackupImportView.swift in Sources */,
 				A10000000000000000000046 /* MetronomeLiveActivityController.swift in Sources */,
 				A10000000000000000000047 /* HapticPatternTable.swift in Sources */,
+				A10000000000000000000052 /* TunerActivityAttributes.swift in Sources */,
+				A10000000000000000000054 /* TunerLiveActivityController.swift in Sources */,
+				A10000000000000000000055 /* AppIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -414,10 +452,44 @@
 				A10000000000000000000048 /* AcousticWidgets.swift in Sources */,
 				A10000000000000000000043 /* SharedSnapshot.swift in Sources */,
 				A10000000000000000000045 /* MetronomeActivityAttributes.swift in Sources */,
+				A10000000000000000000053 /* TunerActivityAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		V10000000000000000000001 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B10000000000000000000060 /* en */,
+				B10000000000000000000061 /* zh-Hant */,
+				B10000000000000000000062 /* zh-Hans */,
+				B10000000000000000000063 /* ja */,
+				B10000000000000000000064 /* ko */,
+				B10000000000000000000065 /* de */,
+				B10000000000000000000066 /* fr */,
+				B10000000000000000000067 /* ru */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		V10000000000000000000002 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B10000000000000000000070 /* en */,
+				B10000000000000000000071 /* zh-Hant */,
+				B10000000000000000000072 /* zh-Hans */,
+				B10000000000000000000073 /* ja */,
+				B10000000000000000000074 /* ko */,
+				B10000000000000000000075 /* de */,
+				B10000000000000000000076 /* fr */,
+				B10000000000000000000077 /* ru */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		F10000000000000000000011 /* Debug */ = {

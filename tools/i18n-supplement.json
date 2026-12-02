@@ -27,6 +27,24 @@
   "zh-TW": "IO 緩衝"
  },
  "_comment": "原生專屬字串補充表（母本 I18N 字典沒有的字串：原生新增功能、原生 UI 形制、診斷頁）。鍵為 zh-CN 源串，值為其餘七語；zh-CN 恆等於鍵本身、不列。由 tools/extract-i18n.mjs 合併進 Resources/localization.json 的 supplement 段，與母本字典分開標明出處。查表順序：母本字典 → supplement → 源串。",
+ "还原导入前状态": {
+  "de": "Zustand vor dem Import wiederherstellen",
+  "en": "Restore Pre-Import State",
+  "fr": "Restaurer l'état d'avant l'import",
+  "ja": "インポート前の状態に戻す",
+  "ko": "가져오기 전 상태로 복원",
+  "ru": "Восстановить состояние до импорта",
+  "zh-TW": "還原匯入前狀態"
+ },
+ "原生专属开关不随备份迁移（如调音触觉）": {
+  "de": "App-native Schalter (z. B. Stimm-Haptik) werden nicht mit dem Backup übertragen",
+  "en": "App-native switches (e.g. tuning haptics) are not carried by backups",
+  "fr": "Les réglages propres à l'app (p. ex. haptique d'accord) ne sont pas inclus dans les sauvegardes",
+  "ja": "アプリ固有のスイッチ（調音ハプティクスなど）はバックアップに含まれません",
+  "ko": "앱 고유 스위치(조율 햅틱 등)는 백업으로 이전되지 않습니다",
+  "ru": "Собственные переключатели приложения (напр., тактильная отдача настройки) не переносятся с резервной копией",
+  "zh-TW": "原生專屬開關不隨備份遷移（如調音觸覺）"
+ },
  "与调音页的 A4 步进器同步": {
   "de": "Synchron mit dem A4-Steller der Stimmseite",
   "en": "Synced with the A4 stepper on the tuner page",
@@ -1407,5 +1425,50 @@
   "ko": "아이콘 변경에 실패했습니다. 다시 시도하세요",
   "ru": "Не удалось сменить значок, повторите попытку",
   "zh-TW": "圖標切換失敗，請重試"
+ },
+ "偏低": {
+  "de": "Zu tief",
+  "en": "Flat",
+  "fr": "Trop bas",
+  "ja": "低い",
+  "ko": "낮음",
+  "ru": "Ниже",
+  "zh-TW": "偏低"
+ },
+ "偏高": {
+  "de": "Zu hoch",
+  "en": "Sharp",
+  "fr": "Trop haut",
+  "ja": "高い",
+  "ko": "높음",
+  "ru": "Выше",
+  "zh-TW": "偏高"
+ },
+ "准音": {
+  "de": "Stimmig",
+  "en": "In Tune",
+  "fr": "Juste",
+  "ja": "合っている",
+  "ko": "정확함",
+  "ru": "Точно",
+  "zh-TW": "準音"
+ },
+ "调音触感 · Tuning Haptics": {
+  "de": "Stimm-Haptik · Tuning Haptics",
+  "en": "Tuning Haptics",
+  "fr": "Haptique d'accordage · Tuning Haptics",
+  "ja": "チューニング触覚 · Tuning Haptics",
+  "ko": "조율 햅틱 · Tuning Haptics",
+  "ru": "Тактильная настройка · Tuning Haptics",
+  "zh-TW": "調音觸感 · Tuning Haptics"
+ },
+ "调音时随音分接近渐强提示，进入容差与锁定时确认震动": {
+  "de": "Haptische Hinweise werden stärker, je näher die Tonhöhe rückt, mit Bestätigung bei Toleranz und Sperrung",
+  "en": "Haptic cues grow stronger as pitch nears the target, with confirmation on entering tolerance and locking",
+  "fr": "Retours haptiques croissants à l'approche de la hauteur, confirmation dans la tolérance et au verrouillage",
+  "ja": "音程が近づくほど強くなる触覚ヒント、許容範囲内とロック時の確認振動",
+  "ko": "음정에 가까워질수록 강해지는 햅틱 힌트, 허용 범위 진입 및 잠금 시 확인 진동",
+  "ru": "Тактильные подсказки усиливаются при приближении высоты, подтверждение в допуске и при фиксации",
+  "zh-TW": "調音時隨音分接近漸強提示，進入容差與鎖定時確認震動"
  }
 }

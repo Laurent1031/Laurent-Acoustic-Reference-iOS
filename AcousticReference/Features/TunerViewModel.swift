@@ -236,6 +236,17 @@ final class TunerViewModel: ObservableObject {
     private var lastStableCents: Double = 0
     private var ghostUntil: TimeInterval = 0
     private var inTuneSince: TimeInterval?
+    /// 【返修批16】調音接近帶（值越大越近）：靜默（>25¢）／
+    /// 接近（≤25¢）／臨近（≤10¢）／容差內。狀態機見
+    /// updateProximityHaptics。
+    private enum ProximityZone: Int { case silent = 0, approach, near, inTune }
+    private var proximityZone: ProximityZone = .silent
+    /// 【返修批16】調音 Live Activity 節流狀態：上次實際推
+    /// 送的內容、上次推送時刻、最後一次有效音高時刻（節流
+    /// 策略見 pushTunerActivityState）。
+    private var lastActivityState: TunerActivityAttributes.ContentState?
+    private var lastActivityPushAt: TimeInterval = -.infinity
+    private var lastPitchAt: TimeInterval = -.infinity
     /// 上次峰值高於釋放閾值的時刻（單調時鐘）；初始 −∞ 表示從未高於。
     private var clipLastAboveRelease: TimeInterval = -.infinity
     private var centsRoll = CentsDisplayRoll()
@@ -349,11 +360,30 @@ final class TunerViewModel: ObservableObject {
                         self.sawSignal = false
                         self.noSignal = false
                         self.ensureDisplayLink()
+                        // 【返修批16】調音 Live Activity 與引擎
+                        // 生命週期同步：運行即建活動（聆聽態），
+                        // 同屏影子實例（drivesSideEffects=false）
+                        // 不驅動，避免雙實例搶建／搶結束。
+                        if self.drivesSideEffects {
+                            let state = self.makeTunerActivityState()
+                            self.lastActivityState = state
+                            self.lastActivityPushAt =
+                                ProcessInfo.processInfo.systemUptime
+                            self.lastPitchAt = -.infinity
+                            TunerLiveActivityController.shared.start(state: state)
+                        }
                     } else {
                         self.micStartedAt = nil
                         self.noSignal = false
                         self.resetReadout()
                         self.pauseDisplayLink()
+                        // 【返修批16】引擎停止即結束調音活動、
+                        // 接近狀態機歸零（下次啟動重新由遠及近）。
+                        if self.drivesSideEffects {
+                            TunerLiveActivityController.shared.stop()
+                        }
+                        self.lastActivityState = nil
+                        self.proximityZone = .silent
                     }
                 }
             }
@@ -400,6 +430,11 @@ final class TunerViewModel: ObservableObject {
             && render.strobeConfidence == 0
             && abs(render.needleCents) < 0.02
             && !render.clipWarning
+        // 【返修批16】調音 Live Activity 時鐘先行於靜默早退：
+        // 音高消失判定與 staleDate 心跳靠連續靜默幀推進，早
+        // 退會把兩者一併跳過，故掛在早退判斷之前（每幀僅數
+        // 次比較，成本可忽略）。
+        serviceTunerActivityClock(now: now)
         if quiescent, lastWasQuiescent {
             return
         }
@@ -443,8 +478,20 @@ final class TunerViewModel: ObservableObject {
 
             updateNoteDisplay(targetMidi: targetMidi)
 
-            render.frequencyText = String(format: "%.1f Hz", reading.smoothedFrequency)
+            // 【返修批18・A3】同值守衛：顯示精度 0.1 Hz，
+            // 分析幀率下多數幀文字相同，舊版每幀重寫發布。
+            let frequencyText = String(format: "%.1f Hz", reading.smoothedFrequency)
+            if render.frequencyText != frequencyText {
+                render.frequencyText = frequencyText
+            }
             centsRoll.update(target: reading.cents, now: now)
+
+            // 【返修批16】接近觸感狀態機（跨帶才觸發）＋調
+            // 音 Live Activity 節流推送（音名本幀已更新）。
+            updateProximityHaptics(cents: reading.cents,
+                                   isInTune: reading.isInTune)
+            lastPitchAt = now
+            pushTunerActivityState(force: false, now: now)
 
             // #12 音高跟隨（母本行 9614）：droneFollow 開時，偵測音
             // （平滑頻率的最近音，與鎖定狀態無關）恆定 ≥ 1000 ms
@@ -477,9 +524,16 @@ final class TunerViewModel: ObservableObject {
             // [8,35,16]（母本 lock 的 vibrate 呼叫點）；總開關在
             // HapticsEngine 內部門控（settings.hapticsOn 同步）。
             let wasInTune = render.isInTune
-            render.isInTune = reading.isInTune
+            // 【返修批18・A3】同值守衛（同 updateNoteDisplay
+            // 註）：wasInTune 已先行讀出，守衛不影響沿判定。
+            if render.isInTune != reading.isInTune {
+                render.isInTune = reading.isInTune
+            }
             if reading.isInTune {
-                if drivesSideEffects, !wasInTune {
+                // 【返修批16】入帶輕震歸調音觸感層：受
+                // tuningHapticsOn 門控（批 16 前恆開）。
+                if drivesSideEffects, !wasInTune,
+                   store.tunerSettings.tuningHapticsOn {
                     HapticsEngine.shared.tap(milliseconds: 14)
                 }
                 if let since = inTuneSince {
@@ -488,7 +542,12 @@ final class TunerViewModel: ObservableObject {
                         if drivesSideEffects {
                             // 階段 6：鎖定棘輪專屬圖樣（形制沿母本
                             // [8, 35, 16]，數值見 HapticPatternTable）。
-                            HapticsEngine.shared.inTuneLock()
+                            // 【返修批16】棘輪歸調音觸感層受
+                            // tuningHapticsOn 門控；鎖定音效走
+                            // soundsOn 體系、不受本開關影響。
+                            if store.tunerSettings.tuningHapticsOn {
+                                HapticsEngine.shared.inTuneLock()
+                            }
                             // 母本 uiSound("lock")（行 9655，同呼叫點）。
                             UISoundEngine.shared.play(.lock)
                         }
@@ -498,14 +557,21 @@ final class TunerViewModel: ObservableObject {
                 }
             } else {
                 inTuneSince = nil
-                render.noteLocked = false
+                // 【返修批18・A3】同值守衛（同上）。
+                if render.noteLocked { render.noteLocked = false }
             }
 
             stability.push(t: now, cents: reading.cents)
         } else {
-            render.isInTune = false
+            // 【返修批18・A3】同值守衛（同 updateNoteDisplay
+            // 註）：無音高連續幀每幀重寫 false 的發布省去，
+            // 狀態值不變。
+            if render.isInTune { render.isInTune = false }
             inTuneSince = nil
-            render.noteLocked = false
+            if render.noteLocked { render.noteLocked = false }
+            // 【返修批16】無音高：接近狀態機歸零，下次有聲
+            // 重新由遠及近計帶。
+            proximityZone = .silent
 
             // #13：氣息停止 → 定格針凍結最後穩定值 1.5 s（母本行 9706）。
             if hadValidPitch {
@@ -532,6 +598,114 @@ final class TunerViewModel: ObservableObject {
         }
     }
 
+    // MARK: - 返修批16：調音 Live Activity 與接近觸感
+
+    /// 組裝調音活動內容：有有效音高（以 lastReading 為準）
+    /// 時取主顯示音名（render.noteText＋octaveText，與調音
+    /// 頁同源、跟隨記譜／實音模式）＋整數音分＋方向；否則
+    /// 聆聽態。方向以 reading.isInTune（現行容差）判定，與
+    /// 調音頁準音語義同源。
+    private func makeTunerActivityState() -> TunerActivityAttributes.ContentState {
+        let title = L10n.t("调音")
+        guard let reading = lastReading, reading.hasPitch else {
+            return TunerActivityAttributes.ContentState(
+                hasPitch: false, noteName: "––", cents: 0, centsText: "",
+                direction: 0, directionText: "", isInTune: false,
+                titleText: title)
+        }
+        let cents = Int(reading.cents.rounded())
+        let direction = reading.isInTune ? 0 : (reading.cents > 0 ? 1 : -1)
+        let directionText = reading.isInTune ? L10n.t("准音")
+            : (direction > 0 ? L10n.t("偏高") : L10n.t("偏低"))
+        let centsText = cents > 0 ? "+\(cents)¢" : "\(cents)¢"
+        return TunerActivityAttributes.ContentState(
+            hasPitch: true,
+            noteName: render.noteText + render.octaveText,
+            cents: cents, centsText: centsText,
+            direction: direction, directionText: directionText,
+            isInTune: reading.isInTune, titleText: title)
+    }
+
+    /// 調音活動節流推送（ActivityKit 有系統更新預算，音高
+    /// 幀 ≈94 Hz 不可直推）：內容與上次相同直接跳過；顯著
+    /// 變化（音名／有無音高／準音／方向任一變）最小間隔
+    /// 0.15 s；純音分漂移須間隔 ≥0.5 s 且整數音分變化
+    /// ≥2¢ 才推；force（音高消失回聆聽態）繞過間隔直推。
+    /// 被間隔擋下的變化不寫入 lastActivityState，下一幀
+    /// 仍會重試，不丟狀態。
+    private func pushTunerActivityState(force: Bool, now: TimeInterval) {
+        guard drivesSideEffects, engine.isRunning else { return }
+        let candidate = makeTunerActivityState()
+        if let last = lastActivityState {
+            if candidate == last { return }
+            if !force {
+                let significant = candidate.noteName != last.noteName
+                    || candidate.hasPitch != last.hasPitch
+                    || candidate.isInTune != last.isInTune
+                    || candidate.direction != last.direction
+                if significant {
+                    guard now - lastActivityPushAt >= 0.15 else { return }
+                } else {
+                    guard now - lastActivityPushAt >= 0.5,
+                          abs(candidate.cents - last.cents) >= 2 else { return }
+                }
+            }
+        }
+        lastActivityState = candidate
+        lastActivityPushAt = now
+        TunerLiveActivityController.shared.update(state: candidate)
+    }
+
+    /// 調音活動時鐘（ingest 每幀、靜默早退之前呼叫）：音
+    /// 高消失逾 1.2 s 推一次聆聽態；其餘時間每 2 s 心跳刷
+    /// 新 staleDate（控制器 staleDate 為 12 s，心跳恆在窗
+    /// 內，活動不因內容不變被誤標過期）。
+    private func serviceTunerActivityClock(now: TimeInterval) {
+        guard drivesSideEffects, engine.isRunning,
+              lastActivityState != nil else { return }
+        if lastActivityState?.hasPitch == true, now - lastPitchAt > 1.2 {
+            pushTunerActivityState(force: true, now: now)
+        } else if now - lastActivityPushAt >= 2.0 {
+            TunerLiveActivityController.shared.refreshStaleDate()
+            lastActivityPushAt = now
+        }
+    }
+
+    /// 接近觸感狀態機：以 |音分| 分帶（靜默 >25¢／接近
+    /// ≤25¢／臨近 ≤10¢／容差內），只在向更近一帶跨越時發
+    /// 一記漸強提示（HapticsEngine.tuningProximityCue）；
+    /// 遠離方向不發（調過頭來回不反覆震）；退出門檻帶
+    /// 3¢ 遲滯（臨近 13¢／接近 28¢／容差帶 tolerance＋3）
+    /// 防臨界抖動。容差帶內的入帶輕震與鎖定棘輪沿既有呼
+    /// 叫點、同受 tuningHapticsOn 門控，本機不重複發。
+    private func updateProximityHaptics(cents: Double, isInTune: Bool) {
+        let magnitude = abs(cents)
+        var target: ProximityZone = isInTune ? .inTune
+            : magnitude <= 10 ? .near
+            : magnitude <= 25 ? .approach
+            : .silent
+        if target.rawValue < proximityZone.rawValue {
+            let exitThreshold: Double
+            switch proximityZone {
+            case .inTune: exitThreshold = engine.settings.toleranceCents + 3
+            case .near: exitThreshold = 13
+            case .approach: exitThreshold = 28
+            case .silent: exitThreshold = .infinity
+            }
+            if magnitude <= exitThreshold { target = proximityZone }
+        }
+        guard target != proximityZone else { return }
+        let rising = target.rawValue > proximityZone.rawValue
+        proximityZone = target
+        guard rising, drivesSideEffects,
+              store.tunerSettings.tuningHapticsOn else { return }
+        switch target {
+        case .approach: HapticsEngine.shared.tuningProximityCue(zone: 1)
+        case .near: HapticsEngine.shared.tuningProximityCue(zone: 2)
+        case .inTune, .silent: break
+        }
+    }
+
     // MARK: - 音名顯示（母本 pitchLoop 行 9598–9612）
 
     /// 主顯示音名依 pitchMode：written → 記譜音、concert → 實音
@@ -539,15 +713,33 @@ final class TunerViewModel: ObservableObject {
     /// 取記譜 pitch class（母本行 9610）。
     private func updateNoteDisplay(targetMidi: Int) {
         let writtenMidi = targetMidi - engine.range.transposition
-        render.writtenText = PitchMath.noteName(midi: writtenMidi)
-        render.concertText = PitchMath.noteName(midi: targetMidi)
+        let written = PitchMath.noteName(midi: writtenMidi)
+        let concert = PitchMath.noteName(midi: targetMidi)
         let writtenPc = ((writtenMidi % 12) + 12) % 12
-        render.solfegeText = "本调 " + Self.solfegeMap[writtenPc]
+        let solfege = "本调 " + Self.solfegeMap[writtenPc]
 
         let displayed = store.pitchMode == .written ? writtenMidi : targetMidi
         let pc = ((displayed % 12) + 12) % 12
-        render.noteText = PitchMath.noteNames[pc]
-        render.octaveText = String(Int(floor(Double(displayed) / 12.0)) - 1)
+        let note = PitchMath.noteNames[pc]
+        let octave = String(Int(floor(Double(displayed) / 12.0)) - 1)
+        // 【返修批18・A3】整組同值守衛：ingest 以 ≈94 Hz
+        // 呼叫本函數，穩態持續音時六值恆定，舊版每幀逐一
+        // 重寫 @Published（每次寫入即一次 objectWillChange
+        // 發布）。先算齊、整組全等才跳過寫入；任一值變仍
+        // 全組寫入，顯示結果逐字不變（同 approach／
+        // refreshBadgeText 的既有「值不變不寫入」紀律）。
+        guard render.writtenText != written
+            || render.concertText != concert
+            || render.solfegeText != solfege
+            || render.noteText != note
+            || render.octaveText != octave
+            || !render.hasNote
+        else { return }
+        render.writtenText = written
+        render.concertText = concert
+        render.solfegeText = solfege
+        render.noteText = note
+        render.octaveText = octave
         render.hasNote = true
     }
 
@@ -835,9 +1027,14 @@ final class TunerViewModel: ObservableObject {
     // MARK: - 重置（母本 resetTunerReadout）
 
     private func resetReadout() {
-        needleTarget = render.needleCents
-        trail1Target = render.trail1Cents
-        trail2Target = render.trail2Cents
+        // 【返修批17・#2】針與尾跡目標改歸零：舊版設為目前
+        // 針值（凍結在停麥瞬間的偏位），與同函數其餘讀數
+        // 全歸零自相矛盾，且偏離母本 resetTunerReadout
+        // （smoothedCents = 0、針回正中）。改設 0 後針以
+        // 既有 spring 動畫回正，與母本視覺等價。
+        needleTarget = 0
+        trail1Target = 0
+        trail2Target = 0
         lastWasQuiescent = false
         render.noteText = "--"
         render.octaveText = ""

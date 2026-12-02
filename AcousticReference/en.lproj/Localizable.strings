@@ -1,0 +1,21 @@
+/* Localizable.strings — App Intents／Siri 系統層文案（返修批17・#9）。
+   鍵為 AppIntents.swift 的 LocalizedStringResource 字面量（繁中），
+   系統依裝置語言查本表渲染 Intent 標題／說明／參數名；App 內文案
+   仍走 L10n（localization.json），兩套互不替代。 */
+
+"開始節拍器" = "Start Metronome";
+"停止節拍器" = "Stop Metronome";
+"播放基準音" = "Play Drone";
+"停止基準音" = "Stop Drone";
+"打開調音器" = "Open Tuner";
+"打開節拍器" = "Open Metronome";
+"開啟節拍器並開始播放，可指定 BPM。" = "Opens the metronome and starts playback. You can specify a BPM.";
+"停止節拍器播放。" = "Stops metronome playback.";
+"播放指定音名的持續基準音（Drone）。" = "Plays a sustained drone at the specified note.";
+"停止基準音（Drone）播放。" = "Stops drone playback.";
+"開啟 App 並切換到調音器頁。" = "Opens the app and switches to the tuner page.";
+"開啟 App 並切換到節拍器頁。" = "Opens the app and switches to the metronome page.";
+"BPM" = "BPM";
+"每分鐘拍數（20–300）" = "Beats per minute (20–300)";
+"音名" = "Note";
+"如 A4、C#3、Eb4" = "e.g. A4, C#3, Eb4";

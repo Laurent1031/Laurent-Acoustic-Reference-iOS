@@ -1,0 +1,76 @@
+====================================================================================================
+PART 4a — diagnostic: raw bias at 0.1-sample tau steps near G6 (harmonic, f32fft+parabolic)
+  (was the 0.5-step calibration grid blind to the oscillation?)
+====================================================================================================
+  tau=29.80 frac=0.80 f= 1610.74: med=-0.315 max=0.350
+  tau=30.00 frac=0.00 f= 1600.00: med=+0.005 max=0.032
+  tau=30.20 frac=0.20 f= 1589.40: med=+0.310 max=0.315
+  tau=30.40 frac=0.40 f= 1578.95: med=+0.263 max=0.270
+  tau=30.60 frac=0.60 f= 1568.63: med=-0.255 max=0.273
+  tau=30.80 frac=0.80 f= 1558.44: med=-0.289 max=0.335
+  tau=31.00 frac=1.00 f= 1548.39: med=+0.000 max=0.026
+  tau=31.20 frac=0.20 f= 1538.46: med=+0.283 max=0.292
+  tau=31.40 frac=0.40 f= 1528.66: med=+0.240 max=0.243
+  tau=31.60 frac=0.60 f= 1518.99: med=-0.231 max=0.252
+
+====================================================================================================
+PART 4b — exact fractional-NSDF refiner ('frac') vs shipped, 10 frames/case
+====================================================================================================
+harm 440       shipped med=+0.005 max=0.007 | frac med=+0.014 max=0.095
+harm 880       shipped med=-0.025 max=0.030 | frac med=+0.123 max=0.408
+harm 1046.5    shipped med=-0.063 max=0.087 | frac med=+0.083 max=0.399
+harm 1318.5    shipped med=+0.150 max=0.152 | frac med=+0.011 max=0.174
+harm G6        shipped med=-0.274 max=0.293 | frac med=+0.076 max=0.216
+harm 1760      shipped med=+0.479 max=0.494 | frac med=+0.016 max=0.099
+harm 1888      shipped med=+0.380 max=0.386 | frac med=+0.029 max=0.146
+harm 1975.5    shipped med=+0.680 max=0.684 | frac med=+0.011 max=0.065
+sine G6        shipped med=-0.031 max=0.033 | frac med=+0.228 max=0.456
+sine 1975.5    shipped med=+0.078 max=0.087 | frac med=+0.104 max=0.172
+
+====================================================================================================
+PART 4c — acf-interpolation x4 refiner ('acfK4') vs shipped: regression + sweep worst + extras
+====================================================================================================
+sine 440       shipped med=-0.000 max=0.004 | acfK4 med=+8.361 max=8.366
+sine 442       shipped med=-0.001 max=0.001 | acfK4 med=+1.390 max=1.392
+harm 55        shipped med=+0.000 max=0.001 | acfK4 med=+0.435 max=0.435
+harm 110       shipped med=+0.000 max=0.001 | acfK4 med=-0.521 max=0.521
+harm 196       shipped med=+0.000 max=0.005 | acfK4 med=+1.304 max=1.325
+harm 220       shipped med=+0.001 max=0.004 | acfK4 med=-2.044 max=2.050
+harm 440       shipped med=+0.005 max=0.007 | acfK4 med=+6.111 max=6.143
+harm 880       shipped med=-0.025 max=0.031 | acfK4 med=+0.606 max=0.610
+harm 1046.5    shipped med=-0.062 max=0.087 | acfK4 med=-9.221 max=9.268
+harm 1191      shipped med=+0.151 max=0.157 | acfK4 med=-0.413 max=0.433
+harm 1416      shipped med=-0.123 max=0.149 | acfK4 med=-3.005 max=3.030
+harm G6        shipped med=-0.274 max=0.293 | acfK4 med=+1.495 max=1.501
+harm 1589      shipped med=+0.324 max=0.329 | acfK4 med=-0.681 max=0.710
+harm 1783      shipped med=-0.179 max=0.208 | acfK4 med=+1.893 max=1.936
+harm 1888      shipped med=+0.379 max=0.386 | acfK4 med=+4.090 max=4.109
+harm 1975.5    shipped med=+0.680 max=0.684 | acfK4 med=-1.739 max=1.754
+harm 2000      shipped med=-0.034 max=0.035 | acfK4 med=-0.386 max=0.390
+sine 1046.5    shipped med=-0.007 max=0.010 | acfK4 med=-14.238 max=14.271
+sine G6        shipped med=-0.031 max=0.033 | acfK4 med=+2.143 max=2.153
+sine 1975.5    shipped med=+0.076 max=0.087 | acfK4 med=-2.402 max=2.406
+
+--- 4c-ii. SNR 20 dB + inharmonicity ---
+harm   440.00 +20dB shipped med=-0.141 max=0.510 | acfK4 med=+6.026 max=6.290
+harm  1567.98 +20dB shipped med=-0.273 max=0.401 | acfK4 med=+1.537 max=1.697
+B=0.0001 f=  440.00      shipped med=+0.687 max=0.697 | acfK4 med=+6.375 max=6.401
+B=0.0001 f= 1567.98      shipped med=+0.406 max=0.415 | acfK4 med=+2.026 max=2.037
+B=0.0003 f=  440.00      shipped med=+2.048 max=2.063 | acfK4 med=+6.925 max=6.937
+B=0.0003 f= 1567.98      shipped med=+1.786 max=1.791 | acfK4 med=+3.078 max=3.085
+
+====================================================================================================
+PART 4d — FINE tau-table (0.1 steps, tau 24-70, harmonic-calibrated on f32fft+parabolic)
+====================================================================================================
+table: 461 points, bias range [-0.642, +0.680]c
+harm G6 (calib recipe)   shipped med=-0.274 max=0.293 | fine-table med=-0.009 max=0.028
+harm 1046.5              shipped med=-0.062 max=0.087 | fine-table med=-0.001 max=0.026
+harm 1318.5              shipped med=+0.150 max=0.153 | fine-table med=+0.002 max=0.015
+harm 1760                shipped med=+0.477 max=0.494 | fine-table med=+0.015 max=0.032
+sine G6                  shipped med=-0.031 max=0.033 | fine-table med=+0.231 max=0.232
+sine 1046.5              shipped med=-0.007 max=0.010 | fine-table med=+0.054 max=0.057
+clarinet odd 1568~       shipped med=-0.494 max=0.509 | fine-table med=-0.226 max=0.241
+H2>H1 1568~              shipped med=-0.168 max=0.180 | fine-table med=+0.095 max=0.109
+stretched B=1e-4 G6      shipped med=+0.406 max=0.415 | fine-table med=+0.662 max=0.670
+
+DONE

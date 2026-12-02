@@ -28,7 +28,8 @@ struct PitchDetection: Sendable {
 /// - 選峰：跳過初始正值段與其後非正段，逐正 lobe 取最大值為峰；
 /// - 無峰或 globalMax < 0.58 → 回絕；threshold = 0.88 × globalMax，
 ///   取第一個 ≥ threshold 的峰（找不到則取 peaks[0]）；
-/// - 拋物線插值：僅 t 嚴格在 (minTau, maxTau) 內、|denom| > 1e-6 時；
+/// - 峰值 refinement：餘弦擬合（返修批19 起，偏離母本拋物線
+///   插值的已裁決改進，落點與回退條件見 detect 內註）；
 /// - 回傳 sr / refinedTau。
 ///
 /// 加速路徑（規格書 §3.2 的 vDSP 要求）：acf(τ) 改以 FFT 自相關
@@ -171,7 +172,21 @@ final class PitchDetector {
         let threshold = PitchDetector.peakThresholdRatio * globalMax
         let chosen = peaks.first(where: { $0.val >= threshold }) ?? peaks[0]
 
-        // 拋物線插值（母本行 8956–8967）。
+        // 【返修批19】峰值 refinement 改餘弦擬合（母本為拋物線
+        // 插值，行 8956–8967——本項是經離線定案的估計器改進，
+        // 非平移等價，Laurent 2026-12-02 授權裁決）：週期信號
+        // NSDF 峰附近 y(x) = a + b·cos(ω(x−δ))、ω = 2π/t，
+        // 由同 3 個採樣點解 tan(ωδ) = (y1−y3)/denom · tan(ω/2)。
+        // 落點條件與拋物線回退逐項對離線台 refine_cosine（單
+        // 遍版）：|denom| < 1e-9 或 |δ| > 1 → 回退拋物線（其
+        // 自身門檻 |denom| > 1e-6 不變）。
+        // G6（1568 Hz）狀態註記（取代舊「待實測」）：小 tau
+        // 區間的偏差為已知、有界、頻譜相依的估計器偏差——成
+        // 因是高次諧波干涉扭曲峰形、任何少樣本 refinement 都
+        // 繼承之；餘弦後參考諧波 −0.24¢、單簧管型 −0.46¢、
+        // 純音 ≈0（可行性分析 §4.5：33 組合零退化、440/442
+        // 與 55–1046 Hz 基線守住，docs/2026-12-02_G6偏差_
+        // 可行性分析.md）。
         let t = chosen.tau
         var refinedTau = Double(t)
         if t > minTau && t < maxTau {
@@ -179,8 +194,17 @@ final class PitchDetector {
             let y2 = bufNsdf[t]
             let y3 = bufNsdf[t + 1]
             let denom = y1 - 2 * y2 + y3
+            var parabolic = Double(t)
             if abs(denom) > 1e-6 {
-                refinedTau = Double(t) + (0.5 * (y1 - y3)) / denom
+                parabolic = Double(t) + (0.5 * (y1 - y3)) / denom
+            }
+            refinedTau = parabolic
+            if abs(denom) >= 1e-9 {
+                let w = 2 * Double.pi / Double(t)
+                let d = atan((y1 - y3) / denom * tan(w / 2)) / w
+                if abs(d) <= 1.0 {
+                    refinedTau = Double(t) + d
+                }
             }
         }
 

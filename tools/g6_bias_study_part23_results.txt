@@ -1,0 +1,72 @@
+
+====================================================================================================
+PART 2 — attribution at selected pitches (harmonic, N=4096, bounds (200,3000))
+  total(f64) split via fractional-NSDF ground truth: interp part + residual;
+  precision part = total(f32fft) - total(f64) on identical frames.
+====================================================================================================
+f=  659.26 tau= 72.81: total f64=-0.021c  interp=-0.063c  residual=+0.043c  total f32fft=-0.021c  precision part=+0.000c
+f=  880.00 tau= 54.55: total f64=-0.025c  interp=-0.146c  residual=+0.123c  total f32fft=-0.025c  precision part=-0.000c
+f= 1046.50 tau= 45.87: total f64=-0.063c  interp=-0.152c  residual=+0.083c  total f32fft=-0.063c  precision part=-0.000c
+f= 1318.51 tau= 36.40: total f64=+0.150c  interp=+0.130c  residual=+0.011c  total f32fft=+0.150c  precision part=-0.000c
+f= 1567.98 tau= 30.61: total f64=-0.274c  interp=-0.360c  residual=+0.076c  total f32fft=-0.274c  precision part=-0.000c
+f= 1760.00 tau= 27.27: total f64=+0.479c  interp=+0.458c  residual=+0.016c  total f32fft=+0.479c  precision part=+0.000c
+f= 1975.53 tau= 24.30: total f64=+0.680c  interp=+0.649c  residual=+0.011c  total f32fft=+0.680c  precision part=+0.000c
+
+====================================================================================================
+PART 3 — fix prototypes (bench only). Primary pipeline = f32fft (shipped emulation).
+====================================================================================================
+correction table (calibrated on harmonic tones, f32fft+parabolic), sample rows:
+  refined tau=  26.00 (f~ 1846.2 Hz): bias +0.006c
+  refined tau=  30.62 (f~ 1567.6 Hz): bias +0.000c
+  refined tau=  36.00 (f~ 1333.3 Hz): bias +0.002c
+  refined tau=  45.80 (f~ 1048.0 Hz): bias +0.000c
+  refined tau=  54.90 (f~  874.3 Hz): bias +0.002c
+  refined tau=  80.00 (f~  600.0 Hz): bias -0.000c
+  refined tau= 109.10 (f~  440.0 Hz): bias +0.001c
+  refined tau= 150.00 (f~  320.0 Hz): bias +0.000c
+
+--- 3a. regression set (original sim cases) ---
+sine 440        | shipped med=-0.000 max=0.004 |   cubic med=+0.004 max=0.004 |   cubic med=+0.004 max=0.004 | table-corrected med=-0.001 max=0.005
+sine 442        | shipped med=-0.001 max=0.001 |   cubic med=+0.004 max=0.004 |   cubic med=+0.004 max=0.004 | table-corrected med=-0.001 max=0.002
+harm 55         | shipped med=+0.000 max=0.001 |   cubic med=+0.000 max=0.001 |   cubic med=+0.000 max=0.001 | table-corrected med=-0.001 max=0.001
+harm 110        | shipped med=+0.000 max=0.001 |   cubic med=+0.000 max=0.001 |   cubic med=+0.000 max=0.001 | table-corrected med=-0.001 max=0.001
+harm 196        | shipped med=+0.000 max=0.005 |   cubic med=+0.004 max=0.004 |   cubic med=+0.004 max=0.004 | table-corrected med=-0.001 max=0.006
+harm 220        | shipped med=+0.001 max=0.004 |   cubic med=+0.004 max=0.004 |   cubic med=+0.004 max=0.004 | table-corrected med=+0.000 max=0.005
+harm 440        | shipped med=+0.005 max=0.007 |   cubic med=+0.035 max=0.036 |   cubic med=+0.035 max=0.036 | table-corrected med=+0.004 max=0.008
+harm 880        | shipped med=-0.025 max=0.031 |   cubic med=+0.185 max=0.191 |   cubic med=+0.185 max=0.191 | table-corrected med=-0.025 max=0.031
+harm 1046.5     | shipped med=-0.062 max=0.087 |   cubic med=+0.533 max=0.540 |   cubic med=+0.533 max=0.540 | table-corrected med=-0.063 max=0.087
+harm G6 1568    | shipped med=-0.274 max=0.293 |   cubic med=+1.125 max=1.136 |   cubic med=+1.125 max=1.136 | table-corrected med=-0.275 max=0.293
+
+--- 3b. correction table on INDEPENDENT grid (tau offset +0.23 from calibration) ---
+f= 1829.97 tau= 26.23: shipped med=+0.506 max=0.516 | table med=+0.502 max=0.512 | cubic med=+1.742 max=1.744
+f= 1457.64 tau= 32.93: shipped med=-0.094 max=0.129 | table med=-0.094 max=0.130 | cubic med=+1.362 max=1.375
+f= 1211.20 tau= 39.63: shipped med=-0.135 max=0.153 | table med=-0.136 max=0.154 | cubic med=+0.603 max=0.610
+f= 1036.05 tau= 46.33: shipped med=+0.098 max=0.101 | table med=+0.097 max=0.100 | cubic med=+0.213 max=0.216
+f=  905.15 tau= 53.03: shipped med=+0.012 max=0.020 | table med=+0.009 max=0.017 | cubic med=+0.323 max=0.328
+f=  803.62 tau= 59.73: shipped med=-0.044 max=0.061 | table med=-0.045 max=0.062 | cubic med=+0.229 max=0.230
+f=  722.57 tau= 66.43: shipped med=+0.020 max=0.022 | table med=+0.020 max=0.022 | cubic med=+0.030 max=0.031
+f=  656.37 tau= 73.13: shipped med=-0.007 max=0.014 | table med=-0.007 max=0.014 | cubic med=+0.106 max=0.107
+f=  601.28 tau= 79.83: shipped med=-0.014 max=0.028 | table med=-0.014 max=0.028 | cubic med=+0.105 max=0.108
+f=  554.72 tau= 86.53: shipped med=-0.004 max=0.009 | table med=-0.004 max=0.009 | cubic med=+0.045 max=0.046
+f=  514.86 tau= 93.23: shipped med=+0.013 max=0.016 | table med=+0.011 max=0.014 | cubic med=+0.040 max=0.042
+f=  480.34 tau= 99.93: shipped med=-0.003 max=0.025 | table med=-0.003 max=0.025 | cubic med=+0.053 max=0.054
+
+--- 3c. table robustness on PURE SINES (table was calibrated on harmonic tones) ---
+sine f=  880.00: shipped med=-0.002 max=0.005 | table med=-0.003 max=0.006 | cubic med=+0.023 max=0.023
+sine f= 1046.50: shipped med=-0.007 max=0.010 | table med=-0.008 max=0.010 | cubic med=+0.063 max=0.065
+sine f= 1318.51: shipped med=+0.016 max=0.022 | table med=+0.016 max=0.022 | cubic med=+0.028 max=0.028
+sine f= 1567.98: shipped med=-0.031 max=0.033 | table med=-0.031 max=0.033 | cubic med=+0.160 max=0.163
+sine f= 1760.00: shipped med=+0.054 max=0.058 | table med=+0.053 max=0.056 | cubic med=+0.153 max=0.156
+sine f= 1975.53: shipped med=+0.076 max=0.087 | table med=+0.089 max=0.101 | cubic med=+0.196 max=0.197
+
+--- 3d. 20 dB SNR (seed 42, same protocol as sim_detector.py) ---
+harm   440.00 + 20dB | shipped med=-0.141 max=0.510 |   cubic med=-0.110 max=0.765 |   cubic med=-0.110 max=0.765 | table-corrected med=-0.142 max=0.511
+harm  1567.98 + 20dB | shipped med=-0.273 max=0.401 |   cubic med=+1.127 max=1.269 |   cubic med=+1.127 max=1.269 | table-corrected med=-0.274 max=0.401
+
+--- 3e. inharmonicity boundary: stretched partials (piano-like, B=1e-4 / 3e-4) ---
+B=0.0001 f=  440.00: shipped med=+0.687 max=0.697 | cubic med=+0.726 max=0.731 | table med=+0.686 max=0.695
+B=0.0001 f= 1567.98: shipped med=+0.406 max=0.415 | cubic med=+1.762 max=1.771 | table med=+0.406 max=0.414
+B=0.0003 f=  440.00: shipped med=+2.048 max=2.063 | cubic med=+2.101 max=2.117 | table med=+2.047 max=2.062
+B=0.0003 f= 1567.98: shipped med=+1.786 max=1.791 | cubic med=+3.031 max=3.040 | table med=+1.786 max=1.790
+
+DONE

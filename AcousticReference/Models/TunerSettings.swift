@@ -84,6 +84,13 @@ struct TunerSettings: Equatable, Codable, Sendable {
     /// 隨 app 設定落盤 行 8108）：門控 UISoundEngine 全部輸出；
     /// 與 hapticsOn 為兩個獨立開關（母本設定頁並列兩開關）。
     var soundsOn: Bool = true
+    /// 【返修批16】調音觸感開關（原生專屬，母本無）：門控調音
+    /// 專屬觸感層——接近漸強提示、入容差輕震、鎖定棘輪（見
+    /// TunerViewModel 的接近狀態機與 HapticsEngine.tuning-
+    /// ProximityCue）。與總開關 hapticsOn 疊加生效：總開關關
+    /// 時全引擎靜默；本開關只關調音層，節拍器逐拍震動與 UI
+    /// 輕觸不受影響。預設 true（與批 16 前的既有行為一致）。
+    var tuningHapticsOn: Bool = true
 
     /// A4 步進（母本行 8638／8645）：±0.5 Hz，先 round 到 0.1，再鉗 [430, 450]。
     mutating func stepA4(by delta: Double) {
@@ -100,7 +107,7 @@ struct TunerSettings: Equatable, Codable, Sendable {
 extension TunerSettings {
     private enum CodingKeys: String, CodingKey {
         case a4, toleranceCents, damping, noiseGate, temperament
-        case justTonicPc, hapticsOn, soundsOn
+        case justTonicPc, hapticsOn, soundsOn, tuningHapticsOn
     }
 
     init(from decoder: Decoder) throws {
@@ -128,6 +135,8 @@ extension TunerSettings {
             ?? defaults.hapticsOn
         soundsOn = c.tolerantDecodeIfPresent(Bool.self, forKey: .soundsOn)
             ?? defaults.soundsOn
+        tuningHapticsOn = c.tolerantDecodeIfPresent(Bool.self, forKey: .tuningHapticsOn)
+            ?? defaults.tuningHapticsOn
     }
 
     func encode(to encoder: Encoder) throws {
@@ -140,5 +149,6 @@ extension TunerSettings {
         try c.encode(justTonicPc, forKey: .justTonicPc)
         try c.encode(hapticsOn, forKey: .hapticsOn)
         try c.encode(soundsOn, forKey: .soundsOn)
+        try c.encode(tuningHapticsOn, forKey: .tuningHapticsOn)
     }
 }

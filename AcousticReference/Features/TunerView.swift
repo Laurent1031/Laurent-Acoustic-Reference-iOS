@@ -1583,16 +1583,23 @@ struct PitchTraceView: View {
                        style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
             segment = []
         }
+        // 【返修批18・A2】末端點改於主迴圈順手記錄最後一
+        // 個有效樣本：舊版繪後再以 samples.last(where:) 全
+        // 掃描第二遍（~770 筆）。記錄點在 x < -4 的窗外跳
+        // 過之前，與 last(where:) 取到的元素恆為同一筆，
+        // 其後 x／p 計算式逐字不變。
+        var lastValid: (t: TimeInterval, cents: Double)?
         for s in samples {
             guard let c = s.cents, c.isFinite else { flush(); continue }
+            lastValid = (t: s.t, cents: c)
             let x = w - CGFloat(tEnd - s.t) / CGFloat(Self.span) * w
             if x < -4 { continue }
             segment.append(CGPoint(x: max(0, x), y: yFor(c, h: h)))
         }
         flush()
         // 末端點（最新有效樣本）
-        if let newest = samples.last(where: { $0.cents?.isFinite == true }),
-           let c = newest.cents {
+        if let newest = lastValid {
+            let c = newest.cents
             let x = w - CGFloat(tEnd - newest.t) / CGFloat(Self.span) * w
             let p = CGPoint(x: max(0, x), y: yFor(c, h: h))
             ctx.fill(Path(ellipseIn: CGRect(x: p.x - 2.8, y: p.y - 2.8,

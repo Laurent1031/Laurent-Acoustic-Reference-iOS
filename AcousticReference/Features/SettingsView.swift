@@ -404,6 +404,10 @@ struct SystemSettingsView: View {
     /// alert——本頁根層已有兩個 alert，再疊第三個會重蹈
     /// F-2 互相遮蔽；頁內展開確認亦與本頁玻璃語言一致）。
     @State private var confirmReset = false
+    /// 還原匯入前狀態（返修批17・#1）：同頁內兩段式確認
+    /// （理由同上）；存底存在與否由 store.hasPreImport-
+    /// Snapshot 把門，無存底整段不顯示。
+    @State private var confirmRestorePreImport = false
     /// 應用圖標（返修批15 追加）：選中態真源是系統的
     /// UIApplication.alternateIconName，本 State 僅作畫面
     /// 鏡像——onAppear 與每次切換完成後都自系統回讀，不
@@ -549,6 +553,54 @@ struct SystemSettingsView: View {
             // 【返修批7・E13】命中高 ≈18→≈42（透明 padding）。
             .padding(.vertical, 12)
             .buttonStyle(GlassPressButtonStyle())
+            // 還原匯入前狀態（專屬規範 S-4 補完，返修批
+            // 17・#1）：僅存底存在時顯示；兩段式確認與恢
+            // 復初始設置同式（頁內展開，不疊 alert）。
+            if store.hasPreImportSnapshot {
+                Divider()
+                if confirmRestorePreImport {
+                    HStack(spacing: 10) {
+                        Button {
+                            confirmRestorePreImport = false
+                        } label: {
+                            Text(L10n.t("取消"))
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(theme.textPrimary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(GlassPressButtonStyle())
+                        Button {
+                            _ = store.restorePreImportSnapshot()
+                            confirmRestorePreImport = false
+                        } label: {
+                            Text(L10n.t("还原导入前状态"))
+                                .font(.system(size: 13.5, weight: .bold))
+                                .foregroundStyle(theme.clipWarning)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(GlassPressButtonStyle())
+                    }
+                } else {
+                    Button {
+                        confirmRestorePreImport = true
+                    } label: {
+                        Text(L10n.t("还原导入前状态"))
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(theme.accent)
+                    }
+                    .padding(.vertical, 12)
+                    .buttonStyle(GlassPressButtonStyle())
+                }
+            }
+            // 【返修批17・#10】備份遷移範圍註記：原生專屬
+            // 開關不在母本備份信封鍵集內（母本無此概念），
+            // 導出往返不攜帶、匯入後回預設——行為不改，僅
+            // 在備份組明文告知，避免用戶誤以為開關遺失。
+            Text(L10n.t("原生专属开关不随备份迁移（如调音触觉）"))
+                .font(.system(size: 12))
+                .foregroundStyle(theme.textMuted)
         }
     }
 
@@ -904,7 +956,7 @@ struct SystemSettingsView: View {
 
     private func feedbackGroup(theme: TunerTheme) -> some View {
         SettingsGroup(theme: theme, glassOpacity: store.glassOpacity) {
-            Toggle(isOn: $store.tunerSettings.hapticsOn) {
+            Toggle(isOn: hapticsBinding) {
                 SettingsLabel(theme: theme,
                               title: L10n.t("震动反馈 · Haptics"),
                               sub: L10n.t("节拍器逐拍震动（强拍更明显）、音准达标轻震确认、按键轻触反馈"))
@@ -919,7 +971,37 @@ struct SystemSettingsView: View {
                               sub: L10n.t("操作成功与选取确认的轻提示音（不影响节拍器和基准音）"))
             }
             .tint(theme.accent)
+
+            Divider()
+
+            // 【返修批16】調音觸感開關：只門控調音專屬觸
+            // 感層（接近漸強／入帶輕震／鎖定棘輪），與上
+            // 方總開關疊加；節拍器逐拍震動不受影響。
+            Toggle(isOn: $store.tunerSettings.tuningHapticsOn) {
+                SettingsLabel(theme: theme,
+                              title: L10n.t("调音触感 · Tuning Haptics"),
+                              sub: L10n.t("调音时随音分接近渐强提示，进入容差与锁定时确认震动"))
+            }
+            .tint(theme.accent)
         }
+    }
+
+    /// 震動總開關（返修批19・專項 V-2 補齊）：開啟當下即發
+    /// 一記預覽震（母本行 12268-12273：hapticsSwitch change
+    /// 後 `if (state.hapticsOn) haptic(18)`）——比照
+    /// soundsBinding 先行啟用引擎再寫 store，避免
+    /// ContentView 的 onChange 同步到達前被舊旗標擋下；
+    /// 只在關→開（set(true)）觸發，開→關不發。
+    private var hapticsBinding: Binding<Bool> {
+        Binding(
+            get: { store.tunerSettings.hapticsOn },
+            set: { newValue in
+                if newValue {
+                    HapticsEngine.shared.isEnabled = true
+                    HapticsEngine.shared.tap(milliseconds: 18)
+                }
+                store.tunerSettings.hapticsOn = newValue
+            })
     }
 
     /// 音效開關（自診斷頁收編）：開啟當下即播 "success" 作回饋
@@ -1032,6 +1114,21 @@ struct SystemSettingsView: View {
         store.resetToFactoryDefaults()
         metronomeViewModel.syncSettingsFromStore(store.metronomeSettings)
         confirmReset = false
+        // 【返修批17・#12】主畫面圖標一併還原「跟隨系
+        // 統」：圖標狀態在系統層（store 真源之外），舊
+        // 版重置後仍停在用戶選定的固定深／淺版，與重置
+        // 文案「全部設置恢復為出廠狀態」不符。比照
+        // applyAppIcon 的回讀紀律：完成後回讀系統實際
+        // 值刷新鏡像 State；設備不支援或本已跟隨系統
+        // 時跳過。
+        if UIApplication.shared.supportsAlternateIcons,
+           currentIconName != nil {
+            UIApplication.shared.setAlternateIconName(nil) { _ in
+                DispatchQueue.main.async {
+                    currentIconName = UIApplication.shared.alternateIconName
+                }
+            }
+        }
     }
 }
 

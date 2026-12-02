@@ -56,4 +56,14 @@ enum HapticPatternTable {
 
     /// 步進 detent（BPM／A4 步進鈕）：短促高銳度。
     static let detent = Transient(intensity: 0.35, sharpness: 0.95)
+
+    /// 【返修批16】調音接近提示（原生專屬）：音高由遠及近跨
+    /// 越接近帶邊界時的漸強提示。強度階梯刻意壓在既有入容
+    /// 差輕震 tap(14)（ms 映射 ≈0.31／0.55）之下——25¢ 帶
+    /// 0.18、10¢ 帶 0.26、入容差 0.31（母本值不動）、鎖定
+    /// 棘輪收尾，單調漸強不喧賓奪主；銳度隨接近微升，質感
+    /// 由「鈍」轉「清」輔助分辨。只在跨越時觸發（狀態機在
+    /// TunerViewModel），不逐幀。
+    static let proximityApproach = Transient(intensity: 0.18, sharpness: 0.50)
+    static let proximityNear = Transient(intensity: 0.26, sharpness: 0.60)
 }

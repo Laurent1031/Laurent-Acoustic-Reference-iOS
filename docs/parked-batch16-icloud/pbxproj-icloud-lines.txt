@@ -1,0 +1,4 @@
+59:		A10000000000000000000056 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000056 /* CloudSync.swift */; };
+114:		B10000000000000000000056 /* CloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSync.swift; sourceTree = "<group>"; };
+214:				B10000000000000000000056 /* CloudSync.swift */,
+423:				A10000000000000000000056 /* CloudSync.swift in Sources */,

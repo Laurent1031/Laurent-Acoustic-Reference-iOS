@@ -28,6 +28,10 @@ struct ContentView: View {
     @StateObject private var metronomeEngine: MetronomeEngine
     @StateObject private var metronomeViewModel: MetronomeViewModel
     @StateObject private var droneEngine: DroneEngine
+    /// 【返修批16】App Intent 收件匣（單例）：Siri／快捷
+    /// 指令的動作先投遞至此，ContentView 以 onChange 執
+    /// 行、冷啟動以 onAppear 排空（見 executeIntentAction）。
+    @ObservedObject private var intentCoordinator = AppIntentCoordinator.shared
     /// 頂欄喚出的 sheet（診斷／偏好／系統設定，階段 5 統一以
     /// item 呈現，避免多個 .sheet 修飾器互相衝突）。
     @State private var activeSheet: TopSheet?
@@ -242,6 +246,19 @@ struct ContentView: View {
             if !metronomeViewModel.isPlaying {
                 MetronomeLiveActivityController.shared.endAllActivities()
             }
+            // 【返修批16】調音活動同制：引擎未運行卻有殘
+            // 留 → 結束（自動麥克風隨後啟動時由 TunerView-
+            // Model 的 isRunning 訂閱新建，不衝突）。
+            if !engine.isRunning {
+                TunerLiveActivityController.shared.endAllActivities()
+            }
+            // 【返修批16】冷啟動排空 Intent：Intent 先於
+            // ContentView 出現時 pending 已有值、onChange
+            // 不會為初始值觸發，須在此補執行一次。
+            if let action = intentCoordinator.pending {
+                intentCoordinator.pending = nil
+                executeIntentAction(action)
+            }
         }
         // 小組件深連結（階段 6）：laurent-acoustic://tuner／
         // metronome／metronome/start（切頁並直接開始）。
@@ -269,6 +286,13 @@ struct ContentView: View {
                 .presentationBackground { theme.background }
         }
         return withSheets
+        // 【返修批16】App Intent 運行中到達：即時執行
+        // （冷啟動路徑由 onAppear 排空，見該處註）。
+        .onChange(of: intentCoordinator.pending) { _, action in
+            guard let action else { return }
+            intentCoordinator.pending = nil
+            executeIntentAction(action)
+        }
         // 【二次驗證・高】觀察值改 plan 的 id：ImportPlan
         // 僅 Identifiable、未 conform Equatable，
         // Optional<ImportPlan> 不滿足 onChange 的型別約
@@ -568,6 +592,45 @@ struct ContentView: View {
             }
         default:
             break
+        }
+    }
+
+    // MARK: - App Intent 執行（返修批 16）
+
+    /// Intent 動作執行：與 handleDeepLink 同一套路由——
+    /// 切頁走 store.appMode（其 onChange 連動自動麥克風
+    /// 等既有鏈）、節拍器走 MetronomeViewModel（setBpm
+    /// 內部鉗制、BPM 缺省沿用現值）、Drone 走 DroneEngine
+    /// （播放中改音高走 retarget 滑音、未播放走 start，
+    /// 與調音頁鎖定跟隨同路徑）。不另起第二套狀態機。
+    private func executeIntentAction(_ action: PendingAppAction) {
+        switch action {
+        case .startMetronome(let bpm):
+            store.appMode = .metronome
+            if let bpm {
+                metronomeViewModel.setBpm(bpm)
+            }
+            if !metronomeViewModel.isPlaying {
+                metronomeViewModel.start()
+            }
+        case .stopMetronome:
+            if metronomeViewModel.isPlaying {
+                metronomeViewModel.stop()
+            }
+        case .playDrone(let midi):
+            if droneEngine.isPlaying {
+                droneEngine.retarget(midi: midi, glide: true)
+            } else {
+                droneEngine.start(targetMidi: midi, timbre: store.droneTimbre)
+            }
+        case .stopDrone:
+            if droneEngine.isPlaying {
+                droneEngine.stop()
+            }
+        case .openTuner:
+            store.appMode = .tuner
+        case .openMetronome:
+            store.appMode = .metronome
         }
     }
 

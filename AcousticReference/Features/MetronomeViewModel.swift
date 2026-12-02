@@ -110,8 +110,6 @@ final class MetronomeViewModel: ObservableObject {
     @Published private(set) var displayBeat = 0
     @Published private(set) var displayBeatsInBar = 4
     @Published private(set) var displayIsCountIn = false
-    /// 目前拍所在小節是否為 Gap Click 靜音小節（補強段）。
-    @Published private(set) var displayIsSilentBar = false
     @Published private(set) var toast: String?
 
     // MARK: - 里程表／推子渲染值
@@ -135,13 +133,15 @@ final class MetronomeViewModel: ObservableObject {
                   : L10n.t("已暂停 · 点按继续")
     }
 
-    /// 頂部提示列（母本 updateMetroHint，行 10505；補強段：
-    /// Gap 靜音小節在拍訊後加「· 靜音」標記，拍點視覺本身
-    /// 照常——靜默的是聲音與觸感，不是顯示）。
+    /// 頂部提示列（母本 updateMetroHint，行 10505）。
     /// 提示列文字以 L10n 格式串組裝（supplement 的
     /// 「预备拍 · 第 %d/%d 拍 (%d BPM)」「第 %d 小节 · 第
-    /// %d/%d 拍」兩條格式鍵＋字典片段「静音」）；在
-    /// MetronomeView body 求值，語言切換即時生效。
+    /// %d/%d 拍」兩條格式鍵）；在 MetronomeView body 求
+    /// 值，語言切換即時生效。【返修批17・#8】Gap Click
+    /// 靜音小節後綴分支已清：該功能批 2 裁決整項取消、
+    /// 引擎 isSilentBar 恆 false，後綴永不可達；模型三
+    /// 欄位與引擎 no-op 保留（解碼相容，見 Metronome-
+    /// Settings／MetronomeEngine 註明）。
     var hintText: String {
         if isPlaying {
             if displayIsCountIn {
@@ -154,10 +154,9 @@ final class MetronomeViewModel: ObservableObject {
             }
             let suffix = settings.isDottedBeat
                 ? " (♩. \(settings.bpm) BPM)" : " (\(settings.bpm) BPM)"
-            let silent = displayIsSilentBar ? " · " + L10n.t("静音") : ""
             return "● " + String(
                 format: L10n.t("第 %d 小节 · 第 %d/%d 拍"),
-                displayBar, displayBeat + 1, displayBeatsInBar) + suffix + silent
+                displayBar, displayBeat + 1, displayBeatsInBar) + suffix
         }
         return L10n.t("点击拍柱切换：强拍 / 次强 / 弱拍 / 静音")
     }
@@ -763,7 +762,6 @@ final class MetronomeViewModel: ObservableObject {
         displayBeat = event.beatIndex
         displayBeatsInBar = event.beatsInBar
         displayIsCountIn = event.isCountIn
-        displayIsSilentBar = event.isSilentBar
         // Live Activity 逐拍更新（控制器內以內容相等去重，
         // 並以 staleDate 防殭屍）。
         MetronomeLiveActivityController.shared.update(

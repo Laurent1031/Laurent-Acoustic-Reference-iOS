@@ -543,8 +543,8 @@ final class AppStore: ObservableObject {
 
     /// 匯入前快照（專屬規範 S-4）：把現行 state 檔複製一
     /// 份（恆留 1 份、覆寫舊份）。persist 為 didSet 同步
-    /// 落盤，磁碟態即現行態。還原入口待 init 賦值段抽為
-    /// applySnapshot 後補（定版待行），快照先行落地。
+    /// 落盤，磁碟態即現行態。還原入口已於返修批17 補完
+    /// （restorePreImportSnapshot，入口在設定頁備份組）。
     func savePreImportSnapshot() {
         let fm = FileManager.default
         guard fm.fileExists(atPath: Self.stateFileURL.path) else { return }
@@ -562,6 +562,45 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// 匯入前快照是否存在（專屬規範 S-4）：設定頁備份組
+    /// 還原入口的顯示門——無存底不顯示，不留死按鈕。
+    var hasPreImportSnapshot: Bool {
+        FileManager.default.fileExists(atPath: Self.preImportFileURL.path)
+    }
+
+    /// 還原匯入前狀態（專屬規範 S-4 補完，返修批17・#1）：
+    /// 讀匯入前存底（state JSON＋背景圖分檔）→ applySnapshot
+    /// 全量套用（與冷啟動同一路徑）→ persist 一次。存底損
+    /// 壞／缺失回 false、零副作用。存底去留：還原後保留不
+    /// 刪——還原為冪等操作（重覆還原結果相同），存底語義
+    /// 恆為「最近一次匯入前的狀態」；下一次匯入時由
+    /// savePreImportSnapshot 自然覆寫、出廠重置時隨既有
+    /// 語義一併銷毀。背景已寫值追蹤比照 init 哨兵規則對
+    /// 齊，避免收尾 persist 誤判圖已變更。
+    @discardableResult
+    func restorePreImportSnapshot() -> Bool {
+        guard let data = try? Data(contentsOf: Self.preImportFileURL),
+              let snapshot = try? JSONDecoder().decode(
+                AppStateFile.self, from: data)
+        else { return false }
+        // 背景圖分檔先行復位：applySnapshot 的背景解析讀
+        // customBgFileURL，須先把存底圖搬回原位；無存底
+        // 圖時移除現行圖（存底語義即「當時無圖」）。
+        let fm = FileManager.default
+        try? fm.removeItem(at: Self.customBgFileURL)
+        if fm.fileExists(atPath: Self.preImportBgFileURL.path) {
+            try? fm.copyItem(at: Self.preImportBgFileURL,
+                             to: Self.customBgFileURL)
+        }
+        loading = true
+        applySnapshot(snapshot)
+        loading = false
+        lastBgDataWritten = snapshot.customBgData != nil
+            ? Data() : customBgData
+        persist()
+        return true
+    }
+
     /// 恢復初始設置（返修批10・Laurent 指示）：全部落盤
     /// 狀態回到出廠預設（AppStateFile() 默認值）——調音設
     /// 定、收藏、自訂樂器、Drone、節拍器設定與預置、外
@@ -576,7 +615,12 @@ final class AppStore: ObservableObject {
     /// 節拍器 VM 的運行時設定不在本店真源內，由呼叫端
     /// （設置頁）在本方法後另以 syncSettingsFromStore
     /// 同步（先停播，見 SettingsView.resetGroup）。
+    /// 【返修批17・#6】全程以 loading 批次旗標抑制逐欄
+    /// persist 與重複發布（比照 init 的載入做法），結尾
+    /// 統一 persist() 一次——舊版約 20 個 @Published 逐
+    /// 一賦值、各觸發一次全量編碼＋原子寫盤與全域重繪。
     func resetToFactoryDefaults() {
+        loading = true
         var defaults = AppStateFile()
         defaults.guzhengFavMigrationDone = true
         defaults.displayModeV9Migrated = true
@@ -610,6 +654,9 @@ final class AppStore: ObservableObject {
         try? FileManager.default.removeItem(at: Self.preImportFileURL)
         try? FileManager.default.removeItem(at: Self.preImportBgFileURL)
         L10n.setLanguage(language)
+        // 【返修批17・#6】批次結束：統一 persist 一次（此
+        // 次 persist 同時把小組件快照刷新為出廠態）。
+        loading = false
         persist()
     }
 
@@ -622,6 +669,32 @@ final class AppStore: ObservableObject {
         } else {
             snapshot = Self.migratedSnapshot()
         }
+        applySnapshot(snapshot)
+
+        // 【返修批15・冷啟動首頁】Laurent 2026-12-02 指示：
+        // App 打開第一頁恆為調音器——冷啟動一律收斂
+        // .tuner，不恢復上次離開時的節拍器頁（覆蓋母本
+        // 「模式記憶」在啟動落點上的效果；會話內切換、
+        // 小組件深連結的切頁發生在首幀之後，不受影響）。
+        appMode = .tuner
+
+        // 背景圖已寫值追蹤（返修批 5）：內嵌舊值以空 Data 哨兵
+        // 強制首輪 persist 遷移；分檔載入者即其現值；無圖 nil。
+        lastBgDataWritten = snapshot.customBgData != nil ? Data() : customBgData
+
+        loading = false
+        persist()
+    }
+
+    /// 快照套用（返修批17・#1 自 init 抽出）：把一份
+    /// AppStateFile 全量賦值進本 store——背景圖解析、逐欄
+    /// 賦值、語言同步、收藏／選中健全化與三項一次性遷移
+    /// （古箏收藏／顯示模式／自動麥克風）皆在此，init 冷
+    /// 啟動與 S-4 還原共用同一路徑，行為恆一致。呼叫端
+    /// 負責 loading 旗標（抑制逐欄 persist）與收尾的單
+    /// 次 persist；冷啟動專屬收斂（appMode 恆 .tuner、
+    /// 背景已寫值哨兵）不在此段，留在 init。
+    private func applySnapshot(_ snapshot: AppStateFile) {
         // 背景圖解析（返修批 5）：新版在分檔 custom-bg.bin；舊版
         // 內嵌於快照者沿用其值，首輪 persist 自動遷移寫檔。
         let resolvedBgData: Data?
@@ -716,20 +789,6 @@ final class AppStore: ObservableObject {
             autoMicOnEnter = true
             autoMicDefaultV15Migrated = true
         }
-
-        // 【返修批15・冷啟動首頁】Laurent 2026-12-02 指示：
-        // App 打開第一頁恆為調音器——冷啟動一律收斂
-        // .tuner，不恢復上次離開時的節拍器頁（覆蓋母本
-        // 「模式記憶」在啟動落點上的效果；會話內切換、
-        // 小組件深連結的切頁發生在首幀之後，不受影響）。
-        appMode = .tuner
-
-        // 背景圖已寫值追蹤（返修批 5）：內嵌舊值以空 Data 哨兵
-        // 強制首輪 persist 遷移；分檔載入者即其現值；無圖 nil。
-        lastBgDataWritten = snapshot.customBgData != nil ? Data() : resolvedBgData
-
-        loading = false
-        persist()
     }
 
     /// 【返修批7・C13】自訂樂器自 state 載入的健全化：解碼層

@@ -64,6 +64,49 @@ struct GaugeView: View {
 
     private static let majorTicks = [-50, -40, -30, -20, -10, 0, 10, 20, 30, 40, 50]
 
+    // 【返修批18・A2】靜態幾何預建：刻度線、0 位冠標與轂
+    // 的 Path 只依賴設計常數（與主題／容差／針值無關），
+    // 舊版在每次 Canvas 重繪（顯示幀率級）逐格以 point()
+    // 重算（51 格 × 2 點三角函數）並重建 Path。改為型別
+    // 級預建一次、逐幀只做 stroke／fill；顏色與線寬判定
+    // 仍在繪製時逐格進行，輸出逐像素等價。
+    private static let tickPaths: [(cents: Double, path: Path)] = {
+        stride(from: -50.0, through: 50.0, by: 2.0).map { c in
+            let isMajor = c.truncatingRemainder(dividingBy: 10) == 0
+            let inner = r - (c == 0 ? 15 : isMajor ? 10 : 5)
+            var line = Path()
+            line.move(to: point(cents: c, radius: inner))
+            line.addLine(to: point(cents: c, radius: r))
+            return (cents: c, path: line)
+        }
+    }()
+
+    private static let crownPath: Path = {
+        var crown = Path()
+        crown.move(to: CGPoint(x: cx, y: cy - r - 3.2))
+        crown.addLine(to: CGPoint(x: cx - 3.6, y: cy - r - 9.2))
+        crown.addLine(to: CGPoint(x: cx + 3.6, y: cy - r - 9.2))
+        crown.closeSubpath()
+        return crown
+    }()
+
+    private static let hubPath = Path(
+        ellipseIn: CGRect(x: cx - 5, y: cy - 5, width: 10, height: 10))
+
+    /// 容差帶弧 Path 單槽快取：tol 只在設定變更時變、逐
+    /// 幀恆定，舊版逐幀以 arcPath 重算（步進 0.5¢、tol 越
+    /// 大點數越多）。僅主線程繪製語境存取（Canvas 閉包），
+    /// 故以 nonisolated(unsafe) 單槽保存最近一組（tol, Path）；
+    /// 鍵不合即重建，與逐幀重算結果逐字相同。
+    nonisolated(unsafe) private static var bandCache: (tol: Double, path: Path)?
+
+    private static func bandPath(tol: Double) -> Path {
+        if let bandCache, bandCache.tol == tol { return bandCache.path }
+        let path = arcPath(c0: -tol, c1: tol, radius: r - 1)
+        bandCache = (tol: tol, path: path)
+        return path
+    }
+
     // MARK: - 幾何（母本 gaugePoint）
 
     private static func point(cents: Double, radius: Double) -> CGPoint {
@@ -126,9 +169,9 @@ struct GaugeView: View {
         let tol = min(50, max(0, tolerance))
         let clamped = min(50, max(-50, cents))
 
-        // 容差帶。
+        // 容差帶（Path 走單槽快取，見 bandPath）。
         ctx.stroke(
-            Self.arcPath(c0: -tol, c1: tol, radius: Self.r - 1),
+            Self.bandPath(tol: tol),
             with: .color(theme.ok.opacity(micActive ? 0.5 : 0.3)),
             style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
         )
@@ -143,27 +186,20 @@ struct GaugeView: View {
             )
         }
 
-        // 刻度（−50…+50、步進 2）。
-        for c in stride(from: -50.0, through: 50.0, by: 2.0) {
+        // 刻度（−50…+50、步進 2；幾何走預建 tickPaths，
+        // 顏色／線寬判定與舊版逐格相同）。
+        for tick in Self.tickPaths {
+            let c = tick.cents
             let isMajor = c.truncatingRemainder(dividingBy: 10) == 0
-            let inner = Self.r - (c == 0 ? 15 : isMajor ? 10 : 5)
-            var line = Path()
-            line.move(to: Self.point(cents: c, radius: inner))
-            line.addLine(to: Self.point(cents: c, radius: Self.r))
             ctx.stroke(
-                line,
+                tick.path,
                 with: .color(abs(c) <= tol ? theme.ok : theme.textMuted),
                 style: StrokeStyle(lineWidth: c == 0 ? 2.8 : isMajor ? 1.7 : 1.0)
             )
         }
 
-        // 0 位冠標（母本 polygon 三點原值）。
-        var crown = Path()
-        crown.move(to: CGPoint(x: Self.cx, y: Self.cy - Self.r - 3.2))
-        crown.addLine(to: CGPoint(x: Self.cx - 3.6, y: Self.cy - Self.r - 9.2))
-        crown.addLine(to: CGPoint(x: Self.cx + 3.6, y: Self.cy - Self.r - 9.2))
-        crown.closeSubpath()
-        ctx.fill(crown, with: .color(theme.ok))
+        // 0 位冠標（母本 polygon 三點原值，預建 crownPath）。
+        ctx.fill(Self.crownPath, with: .color(theme.ok))
 
         // 尾跡與定格針（針下層）。
         let trailColor = inTune ? theme.ok : theme.accent
@@ -200,10 +236,6 @@ struct GaugeView: View {
             style: StrokeStyle(lineWidth: 2.8, lineCap: .round)
         )
         let hubColor = inTune ? theme.ok : theme.needle
-        ctx.fill(
-            Path(ellipseIn: CGRect(
-                x: Self.cx - 5, y: Self.cy - 5, width: 10, height: 10)),
-            with: .color(hubColor)
-        )
+        ctx.fill(Self.hubPath, with: .color(hubColor))
     }
 }

@@ -21,9 +21,16 @@ struct ClickKey: Hashable, Sendable {
 /// 另有 room send：未聲像的單聲道 → delay 11 ms（左）／16 ms（右）
 /// → lowpass 2600／2400 Hz → wet 0.14 → 回同側聲道。
 /// 本渲染烘焙 room send，但「不」烘焙主匯流 compressor——母本的
-/// compressor 作用於調音＋節拍共用的總線，屬全域母帶處理；
-/// 單點增益最高 0.78×1.1 未及 −0.5 dBFS 門檻，影響可忽略，
-/// 此為有意差異（見階段 3 報告）。
+/// compressor 作用於調音＋節拍共用的總線，屬播放鏈層級的母帶
+/// 處理，不屬單點渲染。
+/// 【返修批18・專項 A-1 更正】舊註稱「單點增益最高 0.78×1.1
+/// 未及 −0.5 dBFS 門檻、影響可忽略」——該帳是未疊補償前的：
+/// 渲染經逐音色正規化後單點峰值 0.80（見 renderAll），錄音
+/// 型態再疊 EQ 補償 +6 dB（PlaybackGainCompensation），理
+/// 論峰值達 1.60 FS，「未及門檻」的前提不成立、不得再引為
+/// 餘量依據。總線防線已改由播放鏈承擔：三條播放鏈各於補
+/// 償 EQ 後串一級 limiter（threshold −0.5 dBFS 對照母本總
+/// 線，見 AudioSessionCoordinator 的 PlaybackLimiter）。
 enum ClickSynth {
 
     /// 渲染全部 5 音色 × 3 等級 × 細分旗標 = 30 個立體聲緩衝。

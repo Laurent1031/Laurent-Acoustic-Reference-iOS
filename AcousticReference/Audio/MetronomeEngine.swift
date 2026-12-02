@@ -20,7 +20,7 @@ struct BeatVisualEvent: Sendable {
     let isSilentBar: Bool
 }
 
-/// 節拍器調度診斷（階段 1 DetectionLog 的節拍器對應物）：
+/// 節拍器調度診斷（階段 1 檢測診斷的節拍器對應物）：
 /// 由排程樣本時間計算——拍距 = 相鄰主拍的排程樣本差，偏差 =
 /// 實際拍距 − 名義拍距（60/BPM×附點倍率）。樣本時間格以 Double
 /// 累積，無整數取整漂移；此統計即「漂移可量測」的證據面。
@@ -461,7 +461,15 @@ final class MetronomeEngine: ObservableObject {
     private var player: AVAudioPlayerNode?
     /// measurement 組成態的播放增益補償級（階段 6）：player →
     /// EQ → mainMixer；globalGain 由協調器型態觀察驅動。
+    /// 【返修批18】EQ 後另串 limiter 硬防線（見 limiter 宣告）。
     private var gainEQ: AVAudioUnitEQ?
+    /// 【返修批18・專項 A-1】播放鏈削波硬防線：player →
+    /// EQ → limiter → mainMixer（參數與取捨見
+    /// PlaybackLimiter）。【返修批19 更正】舊註「試聽鏈
+    /// 不經補償、不設本級」自本批起不成立：試聽鏈已比照
+    /// 正式鏈插補償 EQ＋limiter（專項 A-2），其 limiter
+    /// 在試聽臨時引擎內自持，不經本成員。
+    private var limiter: AVAudioUnitDynamicsProcessor?
     private var compensationDB: Float = 0
     private var sessionAcquired = false
     private var notificationTokens: [NSObjectProtocol] = []
@@ -561,8 +569,26 @@ final class MetronomeEngine: ObservableObject {
         }
         let engine = AVAudioEngine()
         let playerNode = AVAudioPlayerNode()
+        // 【返修批19・專項 A-2】試聽鏈比照正式鏈插補償
+        // EQ：舊版 player 直連 mainMixer，錄音型態下試聽
+        // 比正式播放低 6 dB、電平不一致。補償值以建鏈當
+        // 下 desiredProfile 重算（同 A-3 口徑）；自持
+        // session（.playback）／播放型態時為 0 dB，行為與
+        // 改前一致。EQ 後同串 limiter：補償後峰值
+        // 0.80 × 2.0 的越界路徑與正式鏈同形，須同一道硬
+        // 防線（批18・B-1；limiter 宣告處的舊前提註已同步
+        // 更正）。
+        let eq = AVAudioUnitEQ(numberOfBands: 1)
+        eq.globalGain = PlaybackGainCompensation.gainDB(
+            profile: AudioSessionCoordinator.shared.desiredProfile(),
+            pathValue: PlaybackGainCompensation.metronomeDB)
+        let limiterUnit = PlaybackLimiter.make()
         engine.attach(playerNode)
-        engine.connect(playerNode, to: engine.mainMixerNode, format: nil)
+        engine.attach(eq)
+        engine.attach(limiterUnit)
+        engine.connect(playerNode, to: eq, format: nil)
+        engine.connect(eq, to: limiterUnit, format: nil)
+        engine.connect(limiterUnit, to: engine.mainMixerNode, format: nil)
         engine.prepare()
         let rate = playerNode.outputFormat(forBus: 0).sampleRate
         // 【全邏輯複查・低】速率守衛與 start()/重建路徑同
@@ -650,11 +676,21 @@ final class MetronomeEngine: ObservableObject {
         let engine = AVAudioEngine()
         let playerNode = AVAudioPlayerNode()
         let eq = AVAudioUnitEQ(numberOfBands: 1)
+        // 【返修批19・專項 A-3】建鏈當下重算補償（與
+        // DroneEngine／UISoundEngine 同式），不依賴型態觀
+        // 察者的維護值：引擎若在型態已為 .record 後才首次
+        // 建立，首播補償亦正確。
+        compensationDB = PlaybackGainCompensation.gainDB(
+            profile: AudioSessionCoordinator.shared.desiredProfile(),
+            pathValue: PlaybackGainCompensation.metronomeDB)
         eq.globalGain = compensationDB
+        let limiterUnit = PlaybackLimiter.make()
         engine.attach(playerNode)
         engine.attach(eq)
+        engine.attach(limiterUnit)
         engine.connect(playerNode, to: eq, format: nil)
-        engine.connect(eq, to: engine.mainMixerNode, format: nil)
+        engine.connect(eq, to: limiterUnit, format: nil)
+        engine.connect(limiterUnit, to: engine.mainMixerNode, format: nil)
         engine.prepare()
         let outputRate = playerNode.outputFormat(forBus: 0).sampleRate
         // 【返修批8】速率未就緒（0）守衛：session 切換中途
@@ -680,6 +716,7 @@ final class MetronomeEngine: ObservableObject {
         avEngine = engine
         player = playerNode
         gainEQ = eq
+        limiter = limiterUnit
         HapticsEngine.shared.warmUp()
         core.startScheduling()
         isPlaying = true
@@ -695,6 +732,7 @@ final class MetronomeEngine: ObservableObject {
         avEngine = nil
         player = nil
         gainEQ = nil
+        limiter = nil
         unregisterNotifications()
         releaseSessionIfUnused()
         isPlaying = false
@@ -860,11 +898,19 @@ final class MetronomeEngine: ObservableObject {
         let engine = AVAudioEngine()
         let playerNode = AVAudioPlayerNode()
         let eq = AVAudioUnitEQ(numberOfBands: 1)
+        // 【返修批19・專項 A-3】重建同 start()：建鏈當下
+        // 重算補償，不沿用觀察者維護的舊值。
+        compensationDB = PlaybackGainCompensation.gainDB(
+            profile: AudioSessionCoordinator.shared.desiredProfile(),
+            pathValue: PlaybackGainCompensation.metronomeDB)
         eq.globalGain = compensationDB
+        let limiterUnit = PlaybackLimiter.make()
         engine.attach(playerNode)
         engine.attach(eq)
+        engine.attach(limiterUnit)
         engine.connect(playerNode, to: eq, format: nil)
-        engine.connect(eq, to: engine.mainMixerNode, format: nil)
+        engine.connect(eq, to: limiterUnit, format: nil)
+        engine.connect(limiterUnit, to: engine.mainMixerNode, format: nil)
         engine.prepare()
         let outputRate = playerNode.outputFormat(forBus: 0).sampleRate
         guard outputRate > 0 else {
@@ -886,6 +932,7 @@ final class MetronomeEngine: ObservableObject {
         avEngine = engine
         player = playerNode
         gainEQ = eq
+        limiter = limiterUnit
         lastEngineStartUptime = ProcessInfo.processInfo.systemUptime
         core.resyncAfterInterruption()
         registerConfigurationChangeObserver()

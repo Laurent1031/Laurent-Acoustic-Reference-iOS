@@ -1,0 +1,14 @@
+--- a/AcousticReference/AcousticReference.entitlements
++++ b/AcousticReference/AcousticReference.entitlements
+@@ -2,6 +2,11 @@
+ <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+ <plist version="1.0">
+ <dict>
++	<!-- 【返修批16】iCloud 鍵值儲存（CloudSync）：同步 App 狀態快照。
++	     免費個人團隊簽名／CI 無簽名構建下此 entitlement 能否存活
++	     為裝機必驗項（見批 16 報告）。 -->
++	<key>com.apple.developer.ubiquity-kvstore-identifier</key>
++	<string>$(TeamIdentifierPrefix)com.laurent.acousticreference</string>
+ 	<key>com.apple.security.application-groups</key>
+ 	<array>
+ 		<string>group.com.laurent.acousticreference</string>

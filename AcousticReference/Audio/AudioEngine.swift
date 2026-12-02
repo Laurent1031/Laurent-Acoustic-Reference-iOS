@@ -44,7 +44,6 @@ final class EngineCore: @unchecked Sendable {
     /// 頻閃相位追蹤（頻閃主模式段）：只在分析佇列存取（與
     /// detector／smoother 同紀律），結果寫入 PitchReading.strobe。
     private let strobeTracker = StrobePhaseTracker()
-    let log = DetectionLog()
 
     /// 分析結果回調。須在引擎啟動前設定一次，之後不變更；
     /// 在分析佇列上呼叫，接收方自行跳回主線程。
@@ -55,6 +54,15 @@ final class EngineCore: @unchecked Sendable {
 
     // 格式轉換器只在 tap 線程存取。
     private var converter: AVAudioConverter?
+    /// 【返修批17・#11】轉換兜底的輸出緩衝（成員復用）：
+    /// 舊版每 buffer 新建 AVAudioPCMBuffer，非 Float 輸入
+    /// 設備（藍牙 HFP 等）的熱路徑逐幀分配。改按已見最
+    /// 大幀長預分配、容量不足才重建（比照 converter 本
+    /// 體的成員復用先例）；與 converter 同紀律，只在 tap
+    /// 線程存取，convert 每次呼叫自行回寫 frameLength，
+    /// 復用不影響結果。converter 重建（輸入格式變更）時
+    /// 一併棄置，避免格式／容量假設跨格式殘留。
+    private var convertOutputBuffer: AVAudioPCMBuffer?
 
     // 【返修批7・F8】tap 線程 scratch 復用（輕版，只動兩處
     // 明顯安全的逐 buffer／逐窗拷貝）：
@@ -136,11 +144,17 @@ final class EngineCore: @unchecked Sendable {
         ) else { return nil }
         if converter == nil || converter!.inputFormat != buffer.format {
             converter = AVAudioConverter(from: buffer.format, to: target)
+            convertOutputBuffer = nil
         }
-        guard let converter,
-              let out = AVAudioPCMBuffer(
-                pcmFormat: target, frameCapacity: buffer.frameLength + 1024)
-        else { return nil }
+        guard let converter else { return nil }
+        // 【返修批17・#11】輸出緩衝成員復用（見宣告處註解）。
+        let neededCapacity = buffer.frameLength + 1024
+        if convertOutputBuffer == nil
+            || convertOutputBuffer!.frameCapacity < neededCapacity {
+            convertOutputBuffer = AVAudioPCMBuffer(
+                pcmFormat: target, frameCapacity: neededCapacity)
+        }
+        guard let out = convertOutputBuffer else { return nil }
         var error: NSError?
         // 輸入回調是 @Sendable 閉包，捕獲並修改 var 會觸發並發警告；
         // 改以 Sendable 的 OSAllocatedUnfairLock<Bool> 承載一次性旗標。
@@ -162,7 +176,18 @@ final class EngineCore: @unchecked Sendable {
         guard status != .error, let channelData = out.floatChannelData else { return nil }
         let count = Int(out.frameLength)
         guard count > 0 else { return nil }
-        return Array(UnsafeBufferPointer(start: channelData[0], count: count))
+        // 【返修批18・A1】尾段拷貝改走 extractScratch 復用：
+        // 舊版每 buffer 新建 Array（非 Float 設備的逐 buffer
+        // 分配）。與主路徑共用同一 scratch——同一 buffer 只
+        // 走一條路徑、tap 線程單線程，且 handleTapBuffer 同
+        // 步消費不保留（批7・F8 論證同），尺寸不符才重建。
+        if extractScratch.count != count {
+            extractScratch = [Float](repeating: 0, count: count)
+        }
+        extractScratch.withUnsafeMutableBufferPointer { dst in
+            dst.baseAddress!.update(from: channelData[0], count: count)
+        }
+        return extractScratch
     }
 
     /// 寫入 ring；達分析條件時回傳最新 win 個樣本的快照與本窗
@@ -174,12 +199,36 @@ final class EngineCore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         let cap = ring.count
-        for sample in samples {
-            ring[head] = sample
-            head = (head + 1) % cap
+        // 【返修批18・A1】ring 寫入改分段 memcpy：舊版逐樣
+        // 本賦值（每樣本一次下標邊界檢查＋一次取模）。等
+        // 價論證：逐樣本語義下樣本 i 落在 (head0+i)%cap，
+        // 最終 ring 內容由最後 cap 個樣本逐位決定——先把
+        // 來源裁到最後 cap 個（count ≤ cap 時即全量，現
+        // 行 tap／轉換路徑恆屬此情形），再自 head 起兩段
+        // 連續拷貝（head→環尾、環頭→餘段），逐位結果與
+        // 逐樣本寫入相同；head／filled 仍以原始 count 更
+        // 新，與舊式逐字一致。指針操作全程在 lock 內、
+        // 不逃逸閉包。
+        let total = samples.count
+        let skip = total > cap ? total - cap : 0
+        let writeCount = total - skip
+        if writeCount > 0 {
+            samples.withUnsafeBufferPointer { src in
+                ring.withUnsafeMutableBufferPointer { dst in
+                    let first = min(writeCount, cap - head)
+                    dst.baseAddress!.advanced(by: head).update(
+                        from: src.baseAddress!.advanced(by: skip), count: first)
+                    if writeCount > first {
+                        dst.baseAddress!.update(
+                            from: src.baseAddress!.advanced(by: skip + first),
+                            count: writeCount - first)
+                    }
+                }
+            }
         }
-        filled = min(cap, filled + samples.count)
-        sinceAnalysis += samples.count
+        head = (head + total) % cap
+        filled = min(cap, filled + total)
+        sinceAnalysis += total
 
         let win = range.analysisWindowSize
         guard sinceAnalysis >= EngineCore.analysisHop, filled >= win else { return nil }
@@ -198,9 +247,21 @@ final class EngineCore: @unchecked Sendable {
         }
         var idx = (head - win) % cap
         if idx < 0 { idx += cap }
-        for i in 0..<win {
-            windowScratch[i] = ring[idx]
-            idx = (idx + 1) % cap
+        // 【返修批18・A1】窗快照改分段 memcpy：舊版逐元素
+        // 拷貝（win 4096–16384、每步一次取模）。自 idx 起
+        // 的環序連續段 = (idx→環尾)＋(環頭→餘段) 兩段連
+        // 續拷貝，逐位與舊迴圈相同（win ≤ cap 恆成立：
+        // filled ≥ win 且 filled ≤ cap）。
+        windowScratch.withUnsafeMutableBufferPointer { dst in
+            ring.withUnsafeBufferPointer { src in
+                let first = min(win, cap - idx)
+                dst.baseAddress!.update(
+                    from: src.baseAddress!.advanced(by: idx), count: first)
+                if win > first {
+                    dst.baseAddress!.advanced(by: first).update(
+                        from: src.baseAddress!, count: win - first)
+                }
+            }
         }
         return (windowScratch, hop)
     }
@@ -237,7 +298,6 @@ final class EngineCore: @unchecked Sendable {
             settings: settingsSnapshot,
             sampleRate: sr,
             now: now)
-        log.append(reading: reading, now: now)
         onReading?(reading)
 
         lock.lock()
@@ -356,6 +416,11 @@ final class AudioEngine: ObservableObject {
         do {
             try startEngine()
             isRunning = true
+            // 【返修批17・#13】成功啟動即清中斷凍結旗標：
+            // 舊版只在 reconcileAfterForeground 清，stop 後
+            // 殘留的旗標會令日後回前台對正常引擎誤走一
+            // 次恢復路徑（stop 側同步清理，見 stop()）。
+            interruptionPaused = false
             if !sessionAcquired {
                 AudioSessionCoordinator.shared.acquire(.tuner)
                 sessionAcquired = true
@@ -369,6 +434,17 @@ final class AudioEngine: ObservableObject {
         } catch {
             lastError = error.localizedDescription
             isRunning = false
+            // 【返修批17・#4】啟動失敗收尾：configureSession-
+            // AndStart 已 setActive(true) 才走到 start() 拋
+            // 錯點，而 sessionAcquired 僅成功後置位——不收
+            // 尾則 session 殘留在啟用態無人持有（stop() 的
+            // 釋放分支以 sessionAcquired 為門、管不到這
+            // 次）。未登記者在此補停用；已登記者不碰（其
+            // session 由協調器會計持有，另有 stop 路徑）。
+            if !sessionAcquired {
+                try? AVAudioSession.sharedInstance().setActive(
+                    false, options: [.notifyOthersOnDeactivation])
+            }
         }
     }
 
@@ -410,6 +486,12 @@ final class AudioEngine: ObservableObject {
     }
 
     func stop() {
+        // 【返修批17・#13】停止即清中斷凍結旗標：凍結中手
+        // 動 stop 後殘留 true，日後重新 start 成功、回前台
+        // 時 reconcileAfterForeground 會誤判殭屍凍結而對
+        // 正常引擎多走一次恢復（其 catch 更會升級為
+        // stop）。start 成功路徑同步清理（見 start()）。
+        interruptionPaused = false
         engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
         engine = nil
@@ -434,14 +516,6 @@ final class AudioEngine: ObservableObject {
     /// 呼叫；nil = 自動識別（最近音）。
     func setLockedTarget(midi: Int?) {
         core.setLockedTarget(midi: midi)
-    }
-
-    func exportDetectionLog() -> String {
-        core.log.exportText()
-    }
-
-    func clearDetectionLog() {
-        core.log.clear()
     }
 
     // MARK: - 內部

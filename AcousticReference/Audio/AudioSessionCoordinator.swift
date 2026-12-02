@@ -182,9 +182,14 @@ enum PlaybackGainCompensation {
     static let droneDB: Float = 6.0
     /// 【返修批2・增益審計】3.0 → 6.0：舊值按理論峰值推導、
     /// 對 measurement 的實際電平損失明顯不足；點擊緩衝已
-    /// 逐音色正規化至 0.80 峰值（ClickSynth.renderAll），
-    /// 疊 +6 dB 後的削波風險由 measurement 輸出衰減對沖，
-    /// SPL 實測校準仍列後續（見 enum 頭註）。
+    /// 逐音色正規化至 0.80 峰值（ClickSynth.renderAll）。
+    /// 【返修批18・專項 A-1 更正】舊註稱疊 +6 dB 後的削波
+    /// 風險「由 measurement 輸出衰減對沖」——該衰減量從
+    /// 未量測，不得再作對沖依據：按實值，click 峰值
+    /// 0.80 ×2.0（+6 dB）= 理論 1.60 FS，越界組合實存。
+    /// 硬防線已改由三條播放鏈的 limiter 承擔（見檔尾
+    /// PlaybackLimiter）；SPL 實測校準仍列後續（G9，
+    /// 見 enum 頭註）。
     static let metronomeDB: Float = 6.0
     /// 【返修批2・增益審計】6.0 → 9.0，且 UISoundEngine 的
     /// specs 增益已整體 ×2（母本 WebAudio 原值在原生環境
@@ -196,5 +201,44 @@ enum PlaybackGainCompensation {
     static func gainDB(profile: AudioSessionCoordinator.SessionProfile?,
                        pathValue: Float) -> Float {
         profile == .record ? pathValue : 0
+    }
+}
+
+/// 播放鏈削波硬防線（返修批18・震動音效專項檢查 A-1）：
+/// 三條播放鏈（節拍器／Drone／UI 音效）各於補償 EQ 之
+/// 後、mainMixer 之前插一級本工廠產出的 dynamics
+/// processor，設為 limiter 形。
+///
+/// 取捨（專項改法 (a) 與 (b) 二選一）：採 (a) limiter，
+/// 不採 (b) 補償值按各鏈峰值反推保守值——(b) 會在 SPL
+/// 實測（G9）之前先動返修批2 裝機裁決的補償電平、改掉
+/// 聽感電平關係，且須逐鏈反推；limiter 不改任何鏈的標
+/// 稱電平，只在峰值逼近門檻時動作。參數對照母本總線
+/// DynamicsCompressor 的 threshold −0.5 dBFS：
+/// threshold −0.5 dB、headRoom 取最小 0.1 dB（輸出上
+/// 限 ≈ −0.4 dBFS）、attack 1 ms、release 50 ms；
+/// expansionRatio = 1 關閉向下擴展段（斜率 1、增益恆
+/// 等，不改低電平尾音）；overallGain 0。
+///
+/// 不動作區（等價依據）：播放型態（補償 0 dB）下各鏈
+/// 峰值——click 正規化 0.80、Drone targetAmplitude
+/// ≤0.48＋chorus／Haas wet、UI 音效峰值 ≈0.10——均低
+/// 於 −0.5 dBFS（≈0.944），limiter 恆不動作、聽感零
+/// 變化；僅錄音型態疊補償後的理論越界組合（click
+/// 1.60 FS、Drone fork／organ 可越 1.0）落入其工作
+/// 區，被削峰至門檻——此為防線本旨（防削波優先於該
+/// 組合的理論電平）。【返修批19 更正】節拍器試聽鏈
+/// 自本批起比照正式鏈插補償 EQ＋本 limiter（專項
+/// A-2），舊註「不經補償、不設本級」作廢。
+enum PlaybackLimiter {
+    static func make() -> AVAudioUnitDynamicsProcessor {
+        let unit = AVAudioUnitDynamicsProcessor()
+        unit.threshold = -0.5
+        unit.headRoom = 0.1
+        unit.expansionRatio = 1
+        unit.attackTime = 0.001
+        unit.releaseTime = 0.05
+        unit.overallGain = 0
+        return unit
     }
 }

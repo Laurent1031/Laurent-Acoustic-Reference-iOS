@@ -40,8 +40,13 @@ final class UISoundEngine {
     private var player: AVAudioPlayerNode?
     /// measurement 組成態的播放增益補償級（階段 6）：player →
     /// EQ → mainMixer；與節拍器／Drone 同受協調器型態觀察
-    /// 驅動（常數見 PlaybackGainCompensation）。
+    /// 驅動（常數見 PlaybackGainCompensation）。【返修批18】
+    /// EQ 後另串 limiter 硬防線（見 limiter 宣告）。
     private var gainEQ: AVAudioUnitEQ?
+    /// 【返修批18・專項 A-1】播放鏈削波硬防線：player →
+    /// EQ → limiter → mainMixer（參數與取捨見
+    /// PlaybackLimiter）。
+    private var limiter: AVAudioUnitDynamicsProcessor?
     private var compensationDB: Float = 0
     private var bufferCache: [Double: [Kind: AVAudioPCMBuffer]] = [:]
     /// 本引擎是否自行啟用了 session（無人使用路徑）。
@@ -121,10 +126,13 @@ final class UISoundEngine {
             profile: AudioSessionCoordinator.shared.desiredProfile(),
             pathValue: PlaybackGainCompensation.uiSoundDB)
         eq.globalGain = compensationDB
+        let limiterUnit = PlaybackLimiter.make()
         newEngine.attach(newPlayer)
         newEngine.attach(eq)
+        newEngine.attach(limiterUnit)
         newEngine.connect(newPlayer, to: eq, format: nil)
-        newEngine.connect(eq, to: newEngine.mainMixerNode, format: nil)
+        newEngine.connect(eq, to: limiterUnit, format: nil)
+        newEngine.connect(limiterUnit, to: newEngine.mainMixerNode, format: nil)
         newEngine.prepare()
         do {
             try newEngine.start()
@@ -138,6 +146,7 @@ final class UISoundEngine {
         engine = newEngine
         player = newPlayer
         gainEQ = eq
+        limiter = limiterUnit
         return true
     }
 
@@ -152,6 +161,7 @@ final class UISoundEngine {
             self.engine = nil
             self.player = nil
             self.gainEQ = nil
+            self.limiter = nil
             if self.ownsSession {
                 self.ownsSession = false
                 let busy = AudioSessionCoordinator.shared.isActive(.tuner)

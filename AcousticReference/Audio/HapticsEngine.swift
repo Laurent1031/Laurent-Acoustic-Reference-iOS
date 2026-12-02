@@ -93,6 +93,12 @@ final class HapticsEngine: @unchecked Sendable {
         prime(key: "sub", engine: engine, specs: [
             TransientSpec(relativeTime: 0, intensity: sub.intensity,
                           sharpness: sub.sharpness)])
+        for (key, cue) in [("cueApproach", HapticPatternTable.proximityApproach),
+                           ("cueNear", HapticPatternTable.proximityNear)] {
+            prime(key: key, engine: engine, specs: [
+                TransientSpec(relativeTime: 0, intensity: cue.intensity,
+                              sharpness: cue.sharpness)])
+        }
         let det = HapticPatternTable.detent
         prime(key: "detent", engine: engine, specs: [
             TransientSpec(relativeTime: 0, intensity: det.intensity,
@@ -103,9 +109,16 @@ final class HapticsEngine: @unchecked Sendable {
                                 intensity: entry.transient.intensity,
                                 sharpness: entry.transient.sharpness)
               })
-        for ms in [4.0, 6, 8, 10, 12, 14, 20] {
+        // 【返修批18・專項 V-1】prime 改按 tap 實際呼叫的
+        // ms 全集預建（全樹字面量呼叫點 {3,4,5,6,7,8,10,
+        // 12,14,20}），池鍵改以原始 ms：舊鍵以
+        // intensity×10 取整分桶，ms 3–14 的三種強度
+        // （0.25／0.267／0.311）同落一池輪替混播（見
+        // tap() 註）；改鍵後同鍵恆同參數，prime 與呼叫
+        // 端鍵式一致（同以 Int(ms.rounded())）。
+        for ms in [3.0, 4, 5, 6, 7, 8, 10, 12, 14, 20] {
             let intensity = Float(min(1, max(0.25, ms / 45)))
-            prime(key: "tap\(Int((intensity * 10).rounded()))",
+            prime(key: "tap\(Int(ms.rounded()))",
                   engine: engine, specs: [
                     TransientSpec(relativeTime: 0, intensity: intensity,
                                   sharpness: 0.55)])
@@ -217,6 +230,21 @@ final class HapticsEngine: @unchecked Sendable {
         playSpecs(specs, key: "lock", atHostTimeSeconds: nil)
     }
 
+    /// 【返修批16】調音接近提示：音高跨入接近帶（zone 1＝
+    /// 25¢ 帶、zone 2＝10¢ 帶）時的一記漸強提示。只由
+    /// TunerViewModel 的接近狀態機在跨越沿呼叫，不逐幀；
+    /// 是否啟用由呼叫端以 TunerSettings.tuningHapticsOn 門
+    /// 控（本引擎只認總開關 isEnabled，與其他方法一致）。
+    func tuningProximityCue(zone: Int) {
+        guard isEnabled else { return }
+        let pattern = zone >= 2
+            ? HapticPatternTable.proximityNear
+            : HapticPatternTable.proximityApproach
+        playTransient(intensity: pattern.intensity, sharpness: pattern.sharpness,
+                      key: zone >= 2 ? "cueNear" : "cueApproach",
+                      atHostTimeSeconds: nil)
+    }
+
     // MARK: - UI 回饋（母本 navigator.vibrate(ms) 的各呼叫點）
 
     /// 單次輕震：毫秒數映射為 intensity（母本 iOS 網頁端 vibrate
@@ -224,8 +252,15 @@ final class HapticsEngine: @unchecked Sendable {
     func tap(milliseconds ms: Double) {
         guard isEnabled else { return }
         let intensity = Float(min(1, max(0.25, ms / 45)))
+        // 【返修批18・專項 V-1】池鍵改以原始 ms（毫值）：
+        // 舊鍵 "tap" + Int((intensity × 10).rounded()) 把
+        // ms 3–14 映射出的 0.25／0.267／0.311 三種強度同
+        // 桶為 tap3，nextPlayer 在池內輪替不比對參數——
+        // 入帶 cue tap(14)（設計 0.311）實際可能播出為
+        // tap(5) 而建的 0.25 player，分級被抹平。強度是
+        // ms 的純函數，以 ms 為鍵即同鍵恆同參數。
         playTransient(intensity: intensity, sharpness: 0.55,
-                      key: "tap\(Int((intensity * 10).rounded()))",
+                      key: "tap\(Int(ms.rounded()))",
                       atHostTimeSeconds: nil)
     }
 

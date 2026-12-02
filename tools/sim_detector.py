@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """PitchDetector (MPM/NSDF) numeric replica — mirrors AcousticReference/Audio/PitchDetector.swift
 step-for-step: DC removal, RMS gate, NSDF via autocorrelation + recursive divisor (float64),
-identical peak-picking loops, 0.58 clarity gate, 0.88 threshold, parabolic interpolation.
+identical peak-picking loops, 0.58 clarity gate, 0.88 threshold, cosine-fit peak refinement
+(batch 19: replaces the original parabolic interpolation, mirroring PitchDetector.swift as shipped).
 Swift FFT autocorrelation is mathematically the linear autocorrelation used here (numpy, float64);
 Swift divisor recursion is float64 in both. NSDF storage: Swift Double vs web Float32 — replica uses float64 (= Swift).
 """
@@ -60,8 +61,17 @@ def detect(samples, sr, min_freq, max_freq, rms_gate):
     if min_tau < t < max_tau:
         y1, y2, y3 = nsdf[t - 1], nsdf[t], nsdf[t + 1]
         denom = y1 - 2 * y2 + y3
+        # Batch 19: cosine-fit refinement (single pass), parabolic fallback —
+        # mirrors PitchDetector.swift and g6_bias_study_part5.refine_cosine.
+        parabolic = float(t)
         if abs(denom) > 1e-6:
-            refined = t + 0.5 * (y1 - y3) / denom
+            parabolic = t + 0.5 * (y1 - y3) / denom
+        refined = parabolic
+        if abs(denom) >= 1e-9:
+            w = 2 * np.pi / t
+            d = np.arctan((y1 - y3) / denom * np.tan(w / 2)) / w
+            if abs(d) <= 1.0:
+                refined = t + d
     return sr / refined, global_max, rms
 
 def cents(est, true):

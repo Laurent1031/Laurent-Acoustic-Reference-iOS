@@ -2511,6 +2511,8 @@
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics nicht verfügbar (Systemvibration)",
    "Core Haptics 可用": "Core Haptics verfügbar",
    "IO 缓冲": "IO-Puffer",
+   "还原导入前状态": "Zustand vor dem Import wiederherstellen",
+   "原生专属开关不随备份迁移（如调音触觉）": "App-native Schalter (z. B. Stimm-Haptik) werden nicht mit dem Backup übertragen",
    "与调音页的 A4 步进器同步": "Synchron mit dem A4-Steller der Stimmseite",
    "中": "Mittel",
    "乐池暗红": "Orchestergraben-Rot",
@@ -2663,12 +2665,19 @@
    "确认恢复": "Zurücksetzen bestätigen",
    "应用图标": "App-Symbol",
    "选择主画面图标，切换立即生效": "Symbol für den Homescreen wählen, wird sofort übernommen",
-   "图标切换失败，请重试": "Symbolwechsel fehlgeschlagen, bitte erneut versuchen"
+   "图标切换失败，请重试": "Symbolwechsel fehlgeschlagen, bitte erneut versuchen",
+   "偏低": "Zu tief",
+   "偏高": "Zu hoch",
+   "准音": "Stimmig",
+   "调音触感 · Tuning Haptics": "Stimm-Haptik · Tuning Haptics",
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Haptische Hinweise werden stärker, je näher die Tonhöhe rückt, mit Bestätigung bei Toleranz und Sperrung"
   },
   "en": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics unavailable (system vibration fallback)",
    "Core Haptics 可用": "Core Haptics available",
    "IO 缓冲": "IO buffer",
+   "还原导入前状态": "Restore Pre-Import State",
+   "原生专属开关不随备份迁移（如调音触觉）": "App-native switches (e.g. tuning haptics) are not carried by backups",
    "与调音页的 A4 步进器同步": "Synced with the A4 stepper on the tuner page",
    "中": "Mid",
    "乐池暗红": "Pit Dark Red",
@@ -2821,12 +2830,19 @@
    "确认恢复": "Confirm Reset",
    "应用图标": "App Icon",
    "选择主画面图标，切换立即生效": "Choose the Home Screen icon; changes apply immediately",
-   "图标切换失败，请重试": "Couldn't change the icon, please try again"
+   "图标切换失败，请重试": "Couldn't change the icon, please try again",
+   "偏低": "Flat",
+   "偏高": "Sharp",
+   "准音": "In Tune",
+   "调音触感 · Tuning Haptics": "Tuning Haptics",
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Haptic cues grow stronger as pitch nears the target, with confirmation on entering tolerance and locking"
   },
   "fr": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics indisponible (vibration système)",
    "Core Haptics 可用": "Core Haptics disponible",
    "IO 缓冲": "Tampon IO",
+   "还原导入前状态": "Restaurer l'état d'avant l'import",
+   "原生专属开关不随备份迁移（如调音触觉）": "Les réglages propres à l'app (p. ex. haptique d'accord) ne sont pas inclus dans les sauvegardes",
    "与调音页的 A4 步进器同步": "Synchronisé avec le réglage A4 de l'accordeur",
    "中": "Moyen",
    "乐池暗红": "Rouge fosse",
@@ -2978,12 +2994,19 @@
    "确认恢复": "Confirmer la réinitialisation",
    "应用图标": "Icône de l'app",
    "选择主画面图标，切换立即生效": "Choisir l'icône de l'écran d'accueil, effet immédiat",
-   "图标切换失败，请重试": "Échec du changement d'icône, veuillez réessayer"
+   "图标切换失败，请重试": "Échec du changement d'icône, veuillez réessayer",
+   "偏低": "Trop bas",
+   "偏高": "Trop haut",
+   "准音": "Juste",
+   "调音触感 · Tuning Haptics": "Haptique d'accordage · Tuning Haptics",
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Retours haptiques croissants à l'approche de la hauteur, confirmation dans la tolérance et au verrouillage"
   },
   "ja": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics 利用不可（システム振動にフォールバック）",
    "Core Haptics 可用": "Core Haptics 利用可能",
    "IO 缓冲": "IOバッファ",
+   "还原导入前状态": "インポート前の状態に戻す",
+   "原生专属开关不随备份迁移（如调音触觉）": "アプリ固有のスイッチ（調音ハプティクスなど）はバックアップに含まれません",
    "与调音页的 A4 步进器同步": "調音ページのA4ステッパーと連動",
    "中": "中",
    "乐池暗红": "ピットダークレッド",
@@ -3135,12 +3158,19 @@
    "确认恢复": "リセットを確認",
    "应用图标": "アプリアイコン",
    "选择主画面图标，切换立即生效": "ホーム画面のアイコンを選択（即時反映）",
-   "图标切换失败，请重试": "アイコンの変更に失敗しました。再試行してください"
+   "图标切换失败，请重试": "アイコンの変更に失敗しました。再試行してください",
+   "偏低": "低い",
+   "偏高": "高い",
+   "准音": "合っている",
+   "调音触感 · Tuning Haptics": "チューニング触覚 · Tuning Haptics",
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "音程が近づくほど強くなる触覚ヒント、許容範囲内とロック時の確認振動"
   },
   "ko": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics 사용 불가(시스템 진동으로 대체)",
    "Core Haptics 可用": "Core Haptics 사용 가능",
    "IO 缓冲": "IO 버퍼",
+   "还原导入前状态": "가져오기 전 상태로 복원",
+   "原生专属开关不随备份迁移（如调音触觉）": "앱 고유 스위치(조율 햅틱 등)는 백업으로 이전되지 않습니다",
    "与调音页的 A4 步进器同步": "조율 페이지의 A4 스테퍼와 동기화",
    "中": "중간",
    "乐池暗红": "오케스트라 핏 다크레드",
@@ -3292,12 +3322,19 @@
    "确认恢复": "복원 확인",
    "应用图标": "앱 아이콘",
    "选择主画面图标，切换立即生效": "홈 화면 아이콘 선택, 즉시 적용됩니다",
-   "图标切换失败，请重试": "아이콘 변경에 실패했습니다. 다시 시도하세요"
+   "图标切换失败，请重试": "아이콘 변경에 실패했습니다. 다시 시도하세요",
+   "偏低": "낮음",
+   "偏高": "높음",
+   "准音": "정확함",
+   "调音触感 · Tuning Haptics": "조율 햅틱 · Tuning Haptics",
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "음정에 가까워질수록 강해지는 햅틱 힌트, 허용 범위 진입 및 잠금 시 확인 진동"
   },
   "ru": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics недоступен (системная вибрация)",
    "Core Haptics 可用": "Core Haptics доступен",
    "IO 缓冲": "Буфер IO",
+   "还原导入前状态": "Восстановить состояние до импорта",
+   "原生专属开关不随备份迁移（如调音触觉）": "Собственные переключатели приложения (напр., тактильная отдача настройки) не переносятся с резервной копией",
    "与调音页的 A4 步进器同步": "Синхронизировано с настройкой A4 на странице тюнера",
    "中": "Средний",
    "乐池暗红": "Тёмно-красная (оркестровая яма)",
@@ -3451,12 +3488,19 @@
    "确认恢复": "Подтвердить сброс",
    "应用图标": "Значок приложения",
    "选择主画面图标，切换立即生效": "Выбор значка на главном экране, применяется сразу",
-   "图标切换失败，请重试": "Не удалось сменить значок, повторите попытку"
+   "图标切换失败，请重试": "Не удалось сменить значок, повторите попытку",
+   "偏低": "Ниже",
+   "偏高": "Выше",
+   "准音": "Точно",
+   "调音触感 · Tuning Haptics": "Тактильная настройка · Tuning Haptics",
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Тактильные подсказки усиливаются при приближении высоты, подтверждение в допуске и при фиксации"
   },
   "zh-TW": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics 不可用（降級為系統震動）",
    "Core Haptics 可用": "Core Haptics 可用",
    "IO 缓冲": "IO 緩衝",
+   "还原导入前状态": "還原匯入前狀態",
+   "原生专属开关不随备份迁移（如调音触觉）": "原生專屬開關不隨備份遷移（如調音觸覺）",
    "与调音页的 A4 步进器同步": "與調音頁的 A4 步進器同步",
    "中": "中",
    "乐池暗红": "樂池暗紅",
@@ -3608,7 +3652,12 @@
    "确认恢复": "確認恢復",
    "应用图标": "應用圖標",
    "选择主画面图标，切换立即生效": "選擇主畫面圖標，切換立即生效",
-   "图标切换失败，请重试": "圖標切換失敗，請重試"
+   "图标切换失败，请重试": "圖標切換失敗，請重試",
+   "偏低": "偏低",
+   "偏高": "偏高",
+   "准音": "準音",
+   "调音触感 · Tuning Haptics": "調音觸感 · Tuning Haptics",
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "調音時隨音分接近漸強提示，進入容差與鎖定時確認震動"
   }
  },
  "第 %d 拍": {

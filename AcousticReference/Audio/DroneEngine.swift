@@ -399,8 +399,13 @@ final class DroneEngine: ObservableObject {
     private var sourceNode: AVAudioSourceNode?
     /// measurement 組成態的播放增益補償級（階段 6）：source →
     /// EQ → mainMixer；globalGain 由協調器型態觀察驅動、建鏈
-    /// 時以當下型態定初值。
+    /// 時以當下型態定初值。【返修批18】EQ 後另串 limiter
+    /// 硬防線（見 limiter 宣告）。
     private var gainEQ: AVAudioUnitEQ?
+    /// 【返修批18・專項 A-1】播放鏈削波硬防線：source →
+    /// EQ → limiter → mainMixer（參數與取捨見
+    /// PlaybackLimiter）。
+    private var limiter: AVAudioUnitDynamicsProcessor?
     private var compensationDB: Float = 0
     private var sessionAcquired = false
     private var generation = 0
@@ -497,10 +502,13 @@ final class DroneEngine: ObservableObject {
             profile: AudioSessionCoordinator.shared.desiredProfile(),
             pathValue: PlaybackGainCompensation.droneDB)
         eq.globalGain = compensationDB
+        let limiterUnit = PlaybackLimiter.make()
         engine.attach(node)
         engine.attach(eq)
+        engine.attach(limiterUnit)
         engine.connect(node, to: eq, format: format)
-        engine.connect(eq, to: engine.mainMixerNode, format: format)
+        engine.connect(eq, to: limiterUnit, format: format)
+        engine.connect(limiterUnit, to: engine.mainMixerNode, format: format)
         engine.prepare()
         do {
             try engine.start()
@@ -517,6 +525,7 @@ final class DroneEngine: ObservableObject {
         avEngine = engine
         sourceNode = node
         gainEQ = eq
+        limiter = limiterUnit
         isPlaying = true
         lastEngineStartUptime = ProcessInfo.processInfo.systemUptime
         registerObservers()
@@ -563,6 +572,7 @@ final class DroneEngine: ObservableObject {
         avEngine = nil
         sourceNode = nil
         gainEQ = nil
+        limiter = nil
         releaseSessionIfUnused()
     }
 

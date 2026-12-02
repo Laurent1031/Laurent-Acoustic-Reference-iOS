@@ -6,18 +6,116 @@ import WidgetKit
 /// Live Activity 的渲染端。數據一律來自 App Group 快照
 /// （SharedSnapshot，App 側組裝好本地化字串），擴展不持有
 /// 字典、不讀 App 私有落盤；快照缺失時顯示出廠預設佔位。
+/// 小組件庫的顯示名／說明（configurationDisplayName／
+/// description）經擴展自身的 Localizable.strings（8 語，
+/// 返修批17・#9）由系統依裝置語言渲染，與快照內容的
+/// App 側本地化分工不同。
 ///
 /// 深連結（Info.plist 已登記 laurent-acoustic scheme）：
 /// - 調音小組件 → laurent-acoustic://tuner
 /// - 節拍器小組件 → laurent-acoustic://metronome；
 ///   START 钮 → laurent-acoustic://metronome/start（回 App
 ///   切節拍器頁並直接開始）。
+/// 調音 Live Activity 視圖（返修批 16）：與節拍器活動同
+/// 待遇——鎖屏橫幅＋靈動島三態（compact／minimal／
+/// expanded），顯示主顯示音名＋整數音分偏差＋方向。準音
+/// 綠、偏高／偏低橙、無音高聆聽態灰（色板與節拍器視圖同
+/// 源的系統色語義）。兩種活動為不同屬性類型，可同時存
+/// 在、各自獨立顯示。
+struct TunerLiveActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: TunerActivityAttributes.self) { context in
+            // 鎖屏／橫幅：標題＋音名＋音分＋方向一列。
+            HStack(spacing: 10) {
+                Image(systemName: "tuningfork")
+                    .font(.title3)
+                    .foregroundStyle(context.state.hasPitch
+                        ? (context.state.isInTune ? Color.green : Color.orange)
+                        : Color.secondary)
+                Text(context.state.titleText)
+                    .font(.headline)
+                Spacer()
+                if context.state.hasPitch {
+                    Text(context.state.noteName)
+                        .font(.title2.weight(.semibold))
+                        .monospacedDigit()
+                    Text(context.state.centsText)
+                        .font(.body.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(context.state.isInTune
+                            ? Color.green : Color.orange)
+                    Text(context.state.directionText)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("––")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .activityBackgroundTint(Color.black.opacity(0.35))
+            .activitySystemActionForegroundColor(Color.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                // Expanded：左音名、右音分＋方向、下標題。
+                DynamicIslandExpandedRegion(.leading) {
+                    Text(context.state.noteName)
+                        .font(.title.weight(.semibold))
+                        .monospacedDigit()
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if context.state.hasPitch {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(context.state.centsText)
+                                .font(.headline)
+                                .monospacedDigit()
+                                .foregroundStyle(context.state.isInTune
+                                    ? Color.green : Color.orange)
+                            Text(context.state.directionText)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text(context.state.titleText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } compactLeading: {
+                Text(context.state.noteName)
+                    .font(.callout.weight(.semibold))
+                    .monospacedDigit()
+            } compactTrailing: {
+                if context.state.hasPitch {
+                    Text(context.state.centsText)
+                        .font(.callout.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(context.state.isInTune
+                            ? Color.green : Color.orange)
+                }
+            } minimal: {
+                Image(systemName: context.state.direction > 0
+                      ? "arrow.up" : context.state.direction < 0
+                      ? "arrow.down" : "tuningfork")
+                    .foregroundStyle(context.state.hasPitch
+                        ? (context.state.isInTune ? Color.green : Color.orange)
+                        : Color.secondary)
+            }
+            .keylineTint(context.state.isInTune ? Color.green : Color.orange)
+        }
+    }
+}
+
 @main
 struct AcousticWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TunerWidget()
         MetronomeWidget()
         MetronomeLiveActivityWidget()
+        TunerLiveActivityWidget()
     }
 }
 

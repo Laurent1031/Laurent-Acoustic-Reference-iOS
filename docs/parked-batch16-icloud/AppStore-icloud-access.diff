@@ -1,0 +1,147 @@
+--- a/AcousticReference/Models/AppStore.swift
++++ b/AcousticReference/Models/AppStore.swift
+@@ -506,6 +506,13 @@
+     /// 哨兵值，強制首輪 persist 遷移寫檔）。
+     private var lastPersistedData: Data? = nil
+     private var lastBgDataWritten: Data? = nil
++    /// 【返修批16】iCloud 同步（CloudSync）：最近已知快照
++    /// 時間戳（last-write-wins 比較基準；本地內容變更落盤
++    /// 時更新、套用遠端時取遠端戳、啟動以 state 檔 mtime
++    /// 起算）；遠端套用旗標（套用期間 persist 只寫盤不回
++    /// 推，防回環）。
++    private var lastSnapshotUpdatedAt = Date.distantPast
++    private var isApplyingRemoteSnapshot = false
+ 
+     // MARK: - 檔案位置
+ 
+@@ -616,12 +623,32 @@
+     // MARK: - 載入與遷移
+ 
+     init() {
+-        let snapshot: AppStateFile
++        var snapshot: AppStateFile
+         if let loaded = Self.loadStateFile() {
+             snapshot = loaded
+         } else {
+             snapshot = Self.migratedSnapshot()
+         }
++        // 【返修批16】iCloud bootstrap（賦值前執行，遠端較
++        // 新時直接換快照，下方賦值／遷移／健全化全段照常
++        // 作用於遠端值，與本地載入同路徑）：判定材料為
++        // state 檔原始位元組＋mtime。首次啟用（本機未同
++        // 步過）或雲端為空時 CloudSync 只推不套，本地現
++        // 有數據絕不被首次同步覆蓋；iCloud 未登入時整段
++        // 靜默跳過、純本地與批 16 前一致。
++        if let rawLocal = try? Data(contentsOf: Self.stateFileURL) {
++            let mtime = (try? FileManager.default.attributesOfItem(
++                atPath: Self.stateFileURL.path))?[.modificationDate] as? Date
++                ?? .distantPast
++            lastSnapshotUpdatedAt = mtime
++            if let remote = CloudSync.bootstrap(
++                localData: rawLocal, localUpdatedAt: mtime),
++               let remoteFile = try? JSONDecoder().decode(
++                AppStateFile.self, from: remote.data) {
++                snapshot = remoteFile
++                lastSnapshotUpdatedAt = remote.updatedAt
++            }
++        }
+         // 背景圖解析（返修批 5）：新版在分檔 custom-bg.bin；舊版
+         // 內嵌於快照者沿用其值，首輪 persist 自動遷移寫檔。
+         let resolvedBgData: Data?
+@@ -730,6 +757,16 @@
+ 
+         loading = false
+         persist()
++        // 【返修批16】運行期外部變更監聽：其他設備寫入
++        // KVS 且時間戳比本地新時套用遠端快照（last-
++        // write-wins）；iCloud 不可用時觀察者內部靜默。
++        CloudSync.observeExternalChanges(
++            localUpdatedAt: { [weak self] in
++                self?.lastSnapshotUpdatedAt ?? .distantPast
++            },
++            onRemote: { [weak self] data, updatedAt in
++                self?.applyRemoteSnapshot(data: data, updatedAt: updatedAt)
++            })
+     }
+ 
+     /// 【返修批7・C13】自訂樂器自 state 載入的健全化：解碼層
+@@ -856,6 +893,16 @@
+             // 下次 persist 自動重試同一內容。
+             if (try? data.write(to: url, options: [.atomic])) != nil {
+                 lastPersistedData = data
++                // 【返修批16】iCloud 鏡像推送：掛在「內容
++                // 變更且寫盤成功」同一分支——冪等落盤不重
++                // 推，避免以舊內容＋新時間戳污染 last-write-
++                // wins 判定；遠端套用期間不回推（防回環，
++                // 時間戳由 applyRemoteSnapshot 單獨維護）。
++                lastSnapshotUpdatedAt = Date()
++                if !isApplyingRemoteSnapshot {
++                    CloudSync.push(data: data,
++                                   updatedAt: lastSnapshotUpdatedAt)
++                }
+             // 【返修批7・F10】小組件快照組裝移入變更分支：
+             // 舊版每次 persist 都先組裝快照（多次 L10n 查表
+             // ＋樂器名本地化）才在 publish 內做相等守衛——
+@@ -868,6 +915,62 @@
+         }
+     }
+ 
++    // MARK: - iCloud 遠端套用（返修批 16）
++
++    /// 套用遠端快照：解碼後整份賦值（賦值集比照 init 載
++    /// 入段與 BackupImporter.apply），收藏／選中走同一健
++    /// 全化、語言即時同步。兩處刻意不套用：appMode（裝置
++    /// 本地導航態，且冷啟動恆收斂調音器）、customBgData
++    /// （背景圖不隨同步，保留本機現值）。套用期間 persist
++    /// 只寫盤不回推（isApplyingRemoteSnapshot），本地檔
++    /// 隨之更新——本地永遠保留一份不破。時間戳在最後一
++    /// 次 persist 之後才寫入（persist 內部會以本地時間刷
++    /// 新，順序反了會把遠端戳蓋掉、破壞其後的 LWW 判定）。
++    func applyRemoteSnapshot(data: Data, updatedAt: Date) {
++        guard let file = try? JSONDecoder().decode(
++            AppStateFile.self, from: data) else { return }
++        isApplyingRemoteSnapshot = true
++        defer { isApplyingRemoteSnapshot = false }
++        tunerSettings = file.tunerSettings
++        pitchMode = file.pitchMode
++        customInstruments = Self.sanitizedCustomInstruments(file.customInstruments)
++        droneTimbre = file.droneTimbre
++        droneFollow = file.droneFollow
++        metronomeSettings = file.metronomeSettings
++        metronomeUserPresets = file.metronomeUserPresets
++        tunerDisplayMode = file.tunerDisplayMode
++        themePreference = file.themePreference
++        language = file.language
++        glassOpacity = file.glassOpacity
++        primaryInstrumentId = file.primaryInstrumentId
++        autoMicOnEnter = file.autoMicOnEnter
++        metronomeDefault = file.metronomeDefault
++        bgKind = file.bgKind
++        bgColorHex = file.bgColor
++        guzhengFavMigrationDone = file.guzhengFavMigrationDone
++        displayModeV9Migrated = file.displayModeV9Migrated
++        autoMicDefaultV15Migrated = file.autoMicDefaultV15Migrated
++        if InstrumentCatalog.isDegraded {
++            favoriteInstrumentIds = file.favoriteInstrumentIds
++            selectedInstrumentId = file.selectedInstrumentId
++        } else {
++            var favorites = file.favoriteInstrumentIds.filter { instrument(id: $0) != nil }
++            if favorites.isEmpty {
++                favorites = ["alto_sax", "piano", "violin"].filter { instrument(id: $0) != nil }
++            }
++            favoriteInstrumentIds = favorites
++            selectedInstrumentId = instrument(id: file.selectedInstrumentId) != nil
++                ? file.selectedInstrumentId
++                : InstrumentCatalog.builtins[0].id
++            if instrument(id: primaryInstrumentId) == nil {
++                primaryInstrumentId = selectedInstrumentId
++            }
++        }
++        L10n.setLanguage(language)
++        persist()
++        lastSnapshotUpdatedAt = updatedAt
++    }
++
+     // MARK: - 小組件快照（階段 6）
+ 
+     /// 上次發布的快照（內容未變不重寫、不刷 timeline——

@@ -56,6 +56,41 @@ struct StrobeView: View {
     ]
     private static let duty: Double = 0.52
 
+    // 【返修批18・A2】盤面幾何預建：底帶（三環雙 ellipse）
+    // 與亮段（phase = 0 的點列）只依賴設計常數，舊版在
+    // 120 Hz TimelineView 每幀重建全部 Path（亮段 36 段
+    // 逐點三角函數 ≈288 點）。改為型別級預建一次：底帶
+    // 直接 fill；亮段每幀以繞盤心的剛體旋轉矩陣套用預
+    // 建 Path（旋轉為等距變換，點列相對幾何不變，與逐
+    // 點加 phase 數學等價、浮點差異在 1e-13 設計單位
+    // 級）；冠標與轂同預建。繪製順序與 z 序完全不變。
+    private static let bandPaths: [Path] = rings.map { ring in
+        var band = Path()
+        let rOut = ring.radius + ring.thickness / 2
+        let rIn = ring.radius - ring.thickness / 2
+        band.addEllipse(in: CGRect(
+            x: cx - rOut, y: cy - rOut, width: 2 * rOut, height: 2 * rOut))
+        band.addEllipse(in: CGRect(
+            x: cx - rIn, y: cy - rIn, width: 2 * rIn, height: 2 * rIn))
+        return band
+    }
+
+    private static let litPaths: [Path] = rings.map { ring in
+        litSectorsPath(center: CGPoint(x: cx, y: cy), ring: ring, phase: 0)
+    }
+
+    private static let crownPath: Path = {
+        var crown = Path()
+        crown.move(to: CGPoint(x: cx, y: 13))
+        crown.addLine(to: CGPoint(x: cx - 3.6, y: 7))
+        crown.addLine(to: CGPoint(x: cx + 3.6, y: 7))
+        crown.closeSubpath()
+        return crown
+    }()
+
+    private static let hubPath = Path(
+        ellipseIn: CGRect(x: cx - 5, y: cy - 5, width: 10, height: 10))
+
     /// 圖案已靜止 → 暫停 TimelineView；麥克風未開恆暫停。
     /// 【返修批7・F4】舊條件要求 confidence 落底才暫停：準音
     /// 持續音時相位恆定（rate ≈ 0）但 confidence 恆高，盤面
@@ -89,44 +124,37 @@ struct StrobeView: View {
         ctx.translateBy(x: ox, y: oy)
         ctx.scaleBy(x: s, y: s)
 
-        let center = CGPoint(x: Self.cx, y: Self.cy)
         let dim = micActive ? 1.0 : 0.7
         let bandOpacity = dim * (0.10 + 0.06 * confidence)
         let litOpacity = dim * (0.30 + 0.70 * confidence)
         let litColor = inTune ? theme.ok : theme.accent
 
-        for ring in Self.rings {
-            // 底帶（整環，muted 低透明）——未亮段的盤面質地。
-            var band = Path()
-            let rOut = ring.radius + ring.thickness / 2
-            let rIn = ring.radius - ring.thickness / 2
-            band.addEllipse(in: CGRect(
-                x: Self.cx - rOut, y: Self.cy - rOut,
-                width: 2 * rOut, height: 2 * rOut))
-            band.addEllipse(in: CGRect(
-                x: Self.cx - rIn, y: Self.cy - rIn,
-                width: 2 * rIn, height: 2 * rIn))
-            ctx.fill(band, with: .color(theme.textMuted.opacity(bandOpacity)),
+        // 亮段旋轉矩陣（三環共用，繞盤心旋轉 phase）。
+        let rotation = CGAffineTransform(translationX: -Self.cx, y: -Self.cy)
+            .concatenating(CGAffineTransform(rotationAngle: CGFloat(phase)))
+            .concatenating(CGAffineTransform(translationX: Self.cx, y: Self.cy))
+
+        for index in Self.rings.indices {
+            // 底帶（整環，muted 低透明）——未亮段的盤面質地
+            // （預建 bandPaths）。
+            ctx.fill(Self.bandPaths[index],
+                     with: .color(theme.textMuted.opacity(bandOpacity)),
                      style: FillStyle(eoFill: true))
 
-            // 亮段（偶數段，隨相位旋轉）。
+            // 亮段（偶數段，隨相位旋轉；預建 litPaths 套
+            // 旋轉矩陣，見型別級預建註解）。
             ctx.fill(
-                Self.litSectorsPath(center: center, ring: ring, phase: phase),
+                Self.litPaths[index].applying(rotation),
                 with: .color(litColor.opacity(litOpacity)))
         }
 
-        // 頂部冠標（靜止參照，形制同 GaugeView 0 位冠標）。
-        var crown = Path()
-        crown.move(to: CGPoint(x: Self.cx, y: 13))
-        crown.addLine(to: CGPoint(x: Self.cx - 3.6, y: 7))
-        crown.addLine(to: CGPoint(x: Self.cx + 3.6, y: 7))
-        crown.closeSubpath()
-        ctx.fill(crown, with: .color(theme.ok))
+        // 頂部冠標（靜止參照，形制同 GaugeView 0 位冠標，
+        // 預建 crownPath；仍繪於亮段之後，遮蓋關係不變）。
+        ctx.fill(Self.crownPath, with: .color(theme.ok))
 
-        // 中心轂（同 GaugeView 轂色邏輯）。
+        // 中心轂（同 GaugeView 轂色邏輯，預建 hubPath）。
         ctx.fill(
-            Path(ellipseIn: CGRect(
-                x: Self.cx - 5, y: Self.cy - 5, width: 10, height: 10)),
+            Self.hubPath,
             with: .color(inTune ? theme.ok : theme.needle))
     }
 

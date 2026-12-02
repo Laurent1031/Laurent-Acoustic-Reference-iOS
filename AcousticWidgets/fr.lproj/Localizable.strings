@@ -1,0 +1,8 @@
+/* Localizable.strings — 小組件庫顯示名／說明（返修批17・#9）。
+   鍵為 AcousticWidgets.swift 的 configurationDisplayName／
+   description 字面量（繁中），系統依裝置語言查本表渲染。 */
+
+"LAURENT 調音" = "LAURENT Accordeur";
+"LAURENT 節拍" = "LAURENT Métronome";
+"目前樂器與收藏一瞥即達，點按直達調音頁。" = "Instrument actuel et favoris en un coup d'œil. Touchez pour ouvrir l'accordeur.";
+"目前 BPM 與拍號，點 START 直達節拍器並開始。" = "BPM et mesure actuels. Touchez START pour ouvrir le métronome et démarrer.";
