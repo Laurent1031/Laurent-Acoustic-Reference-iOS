@@ -404,6 +404,14 @@ struct SystemSettingsView: View {
     /// alert——本頁根層已有兩個 alert，再疊第三個會重蹈
     /// F-2 互相遮蔽；頁內展開確認亦與本頁玻璃語言一致）。
     @State private var confirmReset = false
+    /// 應用圖標（返修批15 追加）：選中態真源是系統的
+    /// UIApplication.alternateIconName，本 State 僅作畫面
+    /// 鏡像——onAppear 與每次切換完成後都自系統回讀，不
+    /// 另存一份會漂移的設定值。
+    @State private var currentIconName: String?
+    /// 圖標切換失敗的頁內提示旗標（不疊第三個 alert：
+    /// 本頁根層已有兩個 alert，循 F-2 紀律改頁內呈現）。
+    @State private var iconChangeError = false
 
     /// 滑桿 draft（返修批9・拖動卡頓）：拖動期間只寫本地
     /// draft（僅設定頁本地重繪），向全域狀態節流提交
@@ -426,6 +434,7 @@ struct SystemSettingsView: View {
                     VStack(spacing: 12) {
                         languageGroup(theme: theme)
                         appearanceGroup(theme: theme)
+                        appIconGroup(theme: theme)
                         feedbackGroup(theme: theme)
                         bluetoothGroup(theme: theme)
                         screenOnGroup(theme: theme)
@@ -493,6 +502,7 @@ struct SystemSettingsView: View {
             glassDraft = Double(store.glassOpacity)
             bluetoothDraft = Double(
                 metronomeViewModel.settings.bluetoothCompMs)
+            currentIconName = UIApplication.shared.alternateIconName
         }
         .onChange(of: store.glassOpacity) { _, v in
             if !glassEditing { glassDraft = Double(v) }
@@ -612,6 +622,119 @@ struct SystemSettingsView: View {
             if store.themePreference == .custom {
                 Divider()
                 backgroundControls(theme: theme)
+            }
+        }
+    }
+
+    // MARK: 應用圖標（返修批15 追加，Laurent 點名）
+
+    /// 圖標選項：name 為 nil 即主圖標（圖標自身帶淺／深
+    /// 外觀、跟隨系統，即原行行為）；另兩項為固定版，
+    /// 對應獨立 appiconset（AppIconDark／AppIconLight，
+    /// 經 ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES
+    /// 宣告為 alternate icons）。previewAsset 為設定頁
+    /// 縮圖專用的 256px imageset（appiconset 內的圖不作
+    /// 一般圖像資源載入，故另備縮圖）。
+    private struct IconOption: Identifiable {
+        let name: String?
+        let titleKey: String
+        let previewAsset: String
+        var id: String { name ?? "__primary__" }
+    }
+
+    private var iconOptions: [IconOption] {
+        [
+            IconOption(name: nil, titleKey: "跟随系统",
+                       previewAsset: colorScheme == .dark
+                           ? "AppIconPreviewDark" : "AppIconPreviewLight"),
+            IconOption(name: "AppIconDark", titleKey: "深色",
+                       previewAsset: "AppIconPreviewDark"),
+            IconOption(name: "AppIconLight", titleKey: "浅色",
+                       previewAsset: "AppIconPreviewLight"),
+        ]
+    }
+
+    private func appIconGroup(theme: TunerTheme) -> some View {
+        SettingsGroup(theme: theme, glassOpacity: store.glassOpacity) {
+            SettingsLabel(theme: theme,
+                          title: L10n.t("应用图标"),
+                          sub: L10n.t("选择主画面图标，切换立即生效"))
+            HStack(spacing: 18) {
+                ForEach(iconOptions) { option in
+                    iconOptionButton(option, theme: theme)
+                }
+                Spacer(minLength: 0)
+            }
+            if iconChangeError {
+                Text(L10n.t("图标切换失败，请重试"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(theme.clipWarning)
+            }
+        }
+    }
+
+    private func iconOptionButton(_ option: IconOption,
+                                  theme: TunerTheme) -> some View {
+        let selected = currentIconName == option.name
+        return Button {
+            applyAppIcon(option.name)
+        } label: {
+            VStack(spacing: 6) {
+                Image(option.previewAsset)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 54, height: 54)
+                    .clipShape(RoundedRectangle(cornerRadius: 12.5,
+                                                style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12.5,
+                                         style: .continuous)
+                            .strokeBorder(
+                                selected ? theme.accent
+                                    : theme.textMuted.opacity(0.35),
+                                lineWidth: selected ? 2 : 1)
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 17))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, theme.accent)
+                                .offset(x: 5, y: 5)
+                        }
+                    }
+                Text(L10n.t(option.titleKey))
+                    .font(.system(size: 12,
+                                 weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? theme.textPrimary
+                                              : theme.textMuted)
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(GlassPressButtonStyle())
+        .accessibilityLabel(L10n.t(option.titleKey))
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
+    /// 切換主畫面圖標（系統 alternate icon）：完成回調
+    /// 不論成敗都回讀系統實際值對照請求值——不一致即
+    /// 失敗、置頁內提示，不靜默；成功時系統自身另會彈
+    /// 「已更改圖標」提示框（系統行為，不經本 App）。
+    private func applyAppIcon(_ name: String?) {
+        guard UIApplication.shared.supportsAlternateIcons else {
+            iconChangeError = true
+            return
+        }
+        guard currentIconName != name else {
+            iconChangeError = false
+            return
+        }
+        UIApplication.shared.setAlternateIconName(name) { _ in
+            DispatchQueue.main.async {
+                let actual = UIApplication.shared.alternateIconName
+                currentIconName = actual
+                iconChangeError = actual != name
             }
         }
     }

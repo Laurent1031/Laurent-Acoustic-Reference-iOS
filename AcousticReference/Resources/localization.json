@@ -2660,7 +2660,10 @@
    "记谱音": "Notiert",
    "恢复初始设置": "Auf Werkseinstellungen zurücksetzen",
    "将全部设置、收藏、自订乐器与预设恢复为出厂状态，无法撤销": "Alle Einstellungen, Favoriten, eigenen Instrumente und Presets werden auf die Werkseinstellungen zurückgesetzt. Das kann nicht rückgängig gemacht werden.",
-   "确认恢复": "Zurücksetzen bestätigen"
+   "确认恢复": "Zurücksetzen bestätigen",
+   "应用图标": "App-Symbol",
+   "选择主画面图标，切换立即生效": "Symbol für den Homescreen wählen, wird sofort übernommen",
+   "图标切换失败，请重试": "Symbolwechsel fehlgeschlagen, bitte erneut versuchen"
   },
   "en": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics unavailable (system vibration fallback)",
@@ -2815,7 +2818,10 @@
    "未收到讯号 · 检查麦克风": "No signal · Check the microphone",
    "恢复初始设置": "Reset to Factory Defaults",
    "将全部设置、收藏、自订乐器与预设恢复为出厂状态，无法撤销": "Restore all settings, favorites, custom instruments and presets to factory defaults. This cannot be undone.",
-   "确认恢复": "Confirm Reset"
+   "确认恢复": "Confirm Reset",
+   "应用图标": "App Icon",
+   "选择主画面图标，切换立即生效": "Choose the Home Screen icon; changes apply immediately",
+   "图标切换失败，请重试": "Couldn't change the icon, please try again"
   },
   "fr": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics indisponible (vibration système)",
@@ -2969,7 +2975,10 @@
    "移调 %ld（自定义）": "Transposition %ld (personnalisée)",
    "恢复初始设置": "Réinitialiser les réglages",
    "将全部设置、收藏、自订乐器与预设恢复为出厂状态，无法撤销": "Restaure tous les réglages, favoris, instruments personnalisés et préréglages aux valeurs d'usine. Action irréversible.",
-   "确认恢复": "Confirmer la réinitialisation"
+   "确认恢复": "Confirmer la réinitialisation",
+   "应用图标": "Icône de l'app",
+   "选择主画面图标，切换立即生效": "Choisir l'icône de l'écran d'accueil, effet immédiat",
+   "图标切换失败，请重试": "Échec du changement d'icône, veuillez réessayer"
   },
   "ja": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics 利用不可（システム振動にフォールバック）",
@@ -3123,7 +3132,10 @@
    "移调 %ld（自定义）": "移調 %ld（カスタム）",
    "恢复初始设置": "初期設定に戻す",
    "将全部设置、收藏、自订乐器与预设恢复为出厂状态，无法撤销": "すべての設定、お気に入り、カスタム楽器、プリセットを工場出荷時の状態に戻します。元に戻せません。",
-   "确认恢复": "リセットを確認"
+   "确认恢复": "リセットを確認",
+   "应用图标": "アプリアイコン",
+   "选择主画面图标，切换立即生效": "ホーム画面のアイコンを選択（即時反映）",
+   "图标切换失败，请重试": "アイコンの変更に失敗しました。再試行してください"
   },
   "ko": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics 사용 불가(시스템 진동으로 대체)",
@@ -3277,7 +3289,10 @@
    "移调 %ld（自定义）": "조옮김 %ld(사용자 지정)",
    "恢复初始设置": "초기 설정으로 복원",
    "将全部设置、收藏、自订乐器与预设恢复为出厂状态，无法撤销": "모든 설정, 즐겨찾기, 사용자 지정 악기 및 프리셋을 공장 기본값으로 복원합니다. 되돌릴 수 없습니다.",
-   "确认恢复": "복원 확인"
+   "确认恢复": "복원 확인",
+   "应用图标": "앱 아이콘",
+   "选择主画面图标，切换立即生效": "홈 화면 아이콘 선택, 즉시 적용됩니다",
+   "图标切换失败，请重试": "아이콘 변경에 실패했습니다. 다시 시도하세요"
   },
   "ru": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics недоступен (системная вибрация)",
@@ -3433,7 +3448,10 @@
    "平均律": "Равномерная",
    "恢复初始设置": "Сбросить настройки",
    "将全部设置、收藏、自订乐器与预设恢复为出厂状态，无法撤销": "Все настройки, избранное, пользовательские инструменты и пресеты будут сброшены к заводским значениям. Действие нельзя отменить.",
-   "确认恢复": "Подтвердить сброс"
+   "确认恢复": "Подтвердить сброс",
+   "应用图标": "Значок приложения",
+   "选择主画面图标，切换立即生效": "Выбор значка на главном экране, применяется сразу",
+   "图标切换失败，请重试": "Не удалось сменить значок, повторите попытку"
   },
   "zh-TW": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics 不可用（降級為系統震動）",
@@ -3587,7 +3605,10 @@
    "移调 %ld（自定义）": "移調 %ld（自訂）",
    "恢复初始设置": "恢復初始設定",
    "将全部设置、收藏、自订乐器与预设恢复为出厂状态，无法撤销": "將全部設定、收藏、自訂樂器與預設恢復為出廠狀態，無法撤銷",
-   "确认恢复": "確認恢復"
+   "确认恢复": "確認恢復",
+   "应用图标": "應用圖標",
+   "选择主画面图标，切换立即生效": "選擇主畫面圖標，切換立即生效",
+   "图标切换失败，请重试": "圖標切換失敗，請重試"
   }
  },
  "第 %d 拍": {

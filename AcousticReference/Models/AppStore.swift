@@ -126,6 +126,12 @@ private struct AppStateFile: Codable {
     /// 改為 .needle 一次（Laurent：頻閃有些人看不懂）；
     /// 遷移後用戶手動改回頻閃會被尊重。
     var displayModeV9Migrated: Bool = false
+    /// 【返修批15】自動麥克風預設改開啟的一次性遷移旗
+    /// 標：舊檔缺欄＝未遷移，載入時把 autoMicOnEnter
+    /// 強制改為 true 一次（Laurent 2026-12-02 指示：
+    /// 默認開啟 App 即自動開麥克風）；遷移後用戶手動
+    /// 關閉被尊重（旗標已立、不再干預）。
+    var autoMicDefaultV15Migrated: Bool = false
     var tunerDisplayMode: TunerDisplayMode = .needle
     var themePreference: AppTheme = .system
     // 階段 5 新增欄（缺欄退母本預設，舊檔無痛遷移）：
@@ -137,8 +143,12 @@ private struct AppStateFile: Codable {
     /// 以當時 selectedInstrumentId 為遷移預設（見 AppStore.init
     /// 的遷移註記），不改變既有啟動選中行為。
     var primaryInstrumentId: String = "alto_sax"
-    /// 自動開啟麥克風（母本 profile.autoMicOnEnter，預設 false）。
-    var autoMicOnEnter: Bool = false
+    /// 自動開啟麥克風（母本 profile.autoMicOnEnter）。
+    /// 【返修批15】預設改 true：Laurent 2026-12-02 指示
+    /// 「默認開啟 App 就自動打開麥克風」，覆蓋母本預設
+    /// false；存量檔的一次性翻轉見 autoMicDefaultV15-
+    /// Migrated 遷移。
+    var autoMicOnEnter: Bool = true
     /// 節拍器預設參數（母本 profile 的 defaultBpm 等五欄的整體
     /// 快照）：nil = 用戶未按過「設為默認」，啟動沿用上次值。
     var metronomeDefault: MetronomeSettings? = nil
@@ -158,6 +168,7 @@ private struct AppStateFile: Codable {
         case droneFollow, metronomeSettings, metronomeUserPresets
         case appMode, guzhengFavMigrationDone, tunerDisplayMode
         case displayModeV9Migrated
+        case autoMicDefaultV15Migrated
         case themePreference
         case language, glassOpacity, primaryInstrumentId
         case autoMicOnEnter, metronomeDefault
@@ -197,13 +208,14 @@ private struct AppStateFile: Codable {
         appMode = c.tolerantDecodeIfPresent(String.self, forKey: .appMode) ?? AppMode.tuner.rawValue
         guzhengFavMigrationDone = c.tolerantDecodeIfPresent(Bool.self, forKey: .guzhengFavMigrationDone) ?? false
         displayModeV9Migrated = c.tolerantDecodeIfPresent(Bool.self, forKey: .displayModeV9Migrated) ?? false
+        autoMicDefaultV15Migrated = c.tolerantDecodeIfPresent(Bool.self, forKey: .autoMicDefaultV15Migrated) ?? false
         tunerDisplayMode = c.tolerantDecodeIfPresent(TunerDisplayMode.self, forKey: .tunerDisplayMode) ?? .needle
         themePreference = c.tolerantDecodeIfPresent(AppTheme.self, forKey: .themePreference) ?? .system
         language = c.tolerantDecodeIfPresent(AppLanguage.self, forKey: .language) ?? .zhTW
         glassOpacity = min(96, max(8, c.tolerantDecodeIfPresent(Int.self, forKey: .glassOpacity) ?? 50))
         primaryInstrumentId = c.tolerantDecodeIfPresent(String.self, forKey: .primaryInstrumentId)
             ?? selectedInstrumentId
-        autoMicOnEnter = c.tolerantDecodeIfPresent(Bool.self, forKey: .autoMicOnEnter) ?? false
+        autoMicOnEnter = c.tolerantDecodeIfPresent(Bool.self, forKey: .autoMicOnEnter) ?? true
         metronomeDefault = c.tolerantDecodeIfPresent(MetronomeSettings.self, forKey: .metronomeDefault)
         bgKind = c.tolerantDecodeIfPresent(String.self, forKey: .bgKind) ?? ""
         bgColor = c.tolerantDecodeIfPresent(String.self, forKey: .bgColor) ?? ""
@@ -261,7 +273,9 @@ final class AppStore: ObservableObject {
     /// 變更入口為 setPrimaryInstrument（連動選樂器與收藏）。
     @Published var primaryInstrumentId = "alto_sax" { didSet { persist() } }
     /// 自動開啟麥克風（階段 5，母本 profile.autoMicOnEnter）。
-    @Published var autoMicOnEnter = false { didSet { persist() } }
+    /// 【返修批15】初始值改 true 與快照預設齊平（Laurent
+    /// 2026-12-02 指示）；init 隨即以快照值覆寫。
+    @Published var autoMicOnEnter = true { didSet { persist() } }
     /// 節拍器預設參數快照（階段 5）：nil = 未設定（啟動沿用
     /// 上次值）；非 nil 時 ContentView 啟動以此播種 ViewModel
     /// （對齊母本啟動套用 profile 默認的語義）。
@@ -484,6 +498,8 @@ final class AppStore: ObservableObject {
     private var guzhengFavMigrationDone = false
     /// 【返修批9】預設改指針的一次性遷移旗標（見 AppStateFile）。
     private var displayModeV9Migrated = false
+    /// 【返修批15】自動麥克風預設改開啟的一次性遷移旗標。
+    private var autoMicDefaultV15Migrated = false
     private var loading = true
     /// persist 冪等守衛（返修批 5）：與上次已寫盤內容相同則跳過
     /// 寫入；背景圖分檔的已寫值追蹤（舊版內嵌圖以空 Data 為
@@ -564,6 +580,7 @@ final class AppStore: ObservableObject {
         var defaults = AppStateFile()
         defaults.guzhengFavMigrationDone = true
         defaults.displayModeV9Migrated = true
+        defaults.autoMicDefaultV15Migrated = true
         tunerSettings = defaults.tunerSettings
         pitchMode = defaults.pitchMode
         customInstruments = defaults.customInstruments
@@ -584,6 +601,7 @@ final class AppStore: ObservableObject {
         customBgData = nil
         guzhengFavMigrationDone = true
         displayModeV9Migrated = true
+        autoMicDefaultV15Migrated = true
         favoriteInstrumentIds = defaults.favoriteInstrumentIds
         guzhengKey = "D"
         performanceMode = false
@@ -635,6 +653,7 @@ final class AppStore: ObservableObject {
         customBgData = resolvedBgData
         guzhengFavMigrationDone = snapshot.guzhengFavMigrationDone
         displayModeV9Migrated = snapshot.displayModeV9Migrated
+        autoMicDefaultV15Migrated = snapshot.autoMicDefaultV15Migrated
         // 首幀前同步語言進 L10n（其後由 ContentView onChange 維護）。
         L10n.setLanguage(snapshot.language)
 
@@ -682,6 +701,28 @@ final class AppStore: ObservableObject {
             tunerDisplayMode = .needle
             displayModeV9Migrated = true
         }
+
+        // 【返修批15】自動麥克風預設改開啟的一次性遷移
+        // （Laurent 2026-12-02 指示：默認開啟 App 即自
+        // 動開麥克風開始測量）：未遷移過的存檔首次載入
+        // 強制改為 true 一次——存量檔裡的 false 是舊預
+        // 設寫下的、非用戶手動選擇；遷移後用戶在偏好
+        // 頁手動關閉被尊重（旗標已立、不再干預）。啟動
+        // 路徑本身不變（ContentView.startMicIfAutoEna-
+        // bled → engine.start：未授權時 start 內走系統
+        // 權限申請、被拒落 permissionDenied 並在調音頁
+        // 提示，不靜默失敗）。
+        if !autoMicDefaultV15Migrated {
+            autoMicOnEnter = true
+            autoMicDefaultV15Migrated = true
+        }
+
+        // 【返修批15・冷啟動首頁】Laurent 2026-12-02 指示：
+        // App 打開第一頁恆為調音器——冷啟動一律收斂
+        // .tuner，不恢復上次離開時的節拍器頁（覆蓋母本
+        // 「模式記憶」在啟動落點上的效果；會話內切換、
+        // 小組件深連結的切頁發生在首幀之後，不受影響）。
+        appMode = .tuner
 
         // 背景圖已寫值追蹤（返修批 5）：內嵌舊值以空 Data 哨兵
         // 強制首輪 persist 遷移；分檔載入者即其現值；無圖 nil。
@@ -770,6 +811,7 @@ final class AppStore: ObservableObject {
         snapshot.appMode = appMode.rawValue
         snapshot.guzhengFavMigrationDone = guzhengFavMigrationDone
         snapshot.displayModeV9Migrated = displayModeV9Migrated
+        snapshot.autoMicDefaultV15Migrated = autoMicDefaultV15Migrated
         snapshot.tunerDisplayMode = tunerDisplayMode
         snapshot.themePreference = themePreference
         snapshot.language = language

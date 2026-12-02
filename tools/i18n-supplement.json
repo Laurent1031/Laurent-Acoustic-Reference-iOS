@@ -1380,5 +1380,32 @@
   "ko": "복원 확인",
   "ru": "Подтвердить сброс",
   "zh-TW": "確認恢復"
+ },
+ "应用图标": {
+  "de": "App-Symbol",
+  "en": "App Icon",
+  "fr": "Icône de l'app",
+  "ja": "アプリアイコン",
+  "ko": "앱 아이콘",
+  "ru": "Значок приложения",
+  "zh-TW": "應用圖標"
+ },
+ "选择主画面图标，切换立即生效": {
+  "de": "Symbol für den Homescreen wählen, wird sofort übernommen",
+  "en": "Choose the Home Screen icon; changes apply immediately",
+  "fr": "Choisir l'icône de l'écran d'accueil, effet immédiat",
+  "ja": "ホーム画面のアイコンを選択（即時反映）",
+  "ko": "홈 화면 아이콘 선택, 즉시 적용됩니다",
+  "ru": "Выбор значка на главном экране, применяется сразу",
+  "zh-TW": "選擇主畫面圖標，切換立即生效"
+ },
+ "图标切换失败，请重试": {
+  "de": "Symbolwechsel fehlgeschlagen, bitte erneut versuchen",
+  "en": "Couldn't change the icon, please try again",
+  "fr": "Échec du changement d'icône, veuillez réessayer",
+  "ja": "アイコンの変更に失敗しました。再試行してください",
+  "ko": "아이콘 변경에 실패했습니다. 다시 시도하세요",
+  "ru": "Не удалось сменить значок, повторите попытку",
+  "zh-TW": "圖標切換失敗，請重試"
  }
 }

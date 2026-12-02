@@ -575,8 +575,11 @@ struct ContentView: View {
 
     /// autoMicOnEnter 開且目前在調音模式、引擎未運行時啟動
     /// （engine.start 自帶權限申請；權限被拒時引擎自行落入
-    /// permissionDenied 狀態，調音頁顯示提示）。關時全不觸發
-    /// （母本預設關，零回退）。
+    /// permissionDenied 狀態，調音頁顯示提示）。
+    /// 【返修批15】autoMicOnEnter 預設已改 true（Laurent
+    /// 2026-12-02 指示＋AppStore 一次性遷移），故冷啟動
+    /// 落在調音頁即自動開麥；用戶在偏好頁手動關閉後本
+    /// 路徑恆不觸發（開關語義不變）。
     private func startMicIfAutoEnabled() {
         guard store.autoMicOnEnter, store.appMode != .metronome,
               !engine.isRunning else { return }
@@ -637,9 +640,17 @@ enum GlowTouchEvent {
 
 /// 亮斑狀態（返修批14・單斑）：母本 #pageGlow 是單一元
 /// 素——全頁只有一團光。fading 為離手衰減態。
+/// 【返修批15】加 stretch／angle：光斑沿移動方向拉伸
+/// （第二支參考視頻的鏡面光澤語義——光是貼在表面上
+/// 滑動的一道反光、不是一團圓形光球），由 GlowSpot-
+/// Model 依逐事件位移算出（見其註）。
 struct GlowSpot {
     var point: CGPoint
     var fading: Bool
+    /// 沿移動方向的拉伸（1 = 圓形原狀，上限 ≈1.38）。
+    var stretch: CGFloat = 1
+    /// 移動方向角（弧度，atan2(dy, dx)）。
+    var angle: Double = 0
 }
 
 /// 亮斑狀態模型（返修批10 隔離＋返修批14 邏輯重做）：
@@ -653,7 +664,8 @@ struct GlowSpot {
 /// 起期間）→ 光跟隨該指；pointerup／cancel（任一指）
 /// → 熄滅。本模型逐項照此：began 定點亮起（衰減中再
 /// 按＝原地復亮＋移點）、moved 僅亮起期間跟隨、ended
-/// 轉衰減並於 0.35 s 後移除（與母本 0.3 s 淡出銜接）。
+/// 轉衰減並於 1.0 s 後移除（【返修批15】原 0.35 s／
+/// 母本 0.3 s 淡出改 0.9 s 緩衰，見 GlowSpotView 註）。
 /// 隔離設計同 AppStore：@MainActor（呼叫點皆在主線
 /// 程——識別器回調＋main 佇列延時；批 10 CI run #59
 /// 證偽無隔離版的資料競態，故保留）。
@@ -668,6 +680,9 @@ final class GlowSpotModel: ObservableObject {
                 if current.point != point || current.fading {
                     current.point = point
                     current.fading = false
+                    // 【返修批15】再按復亮：拉伸歸原形（新
+                    // 一段移動的速度自下一事件重算）。
+                    current.stretch = 1
                     spot = current
                 }
             } else {
@@ -676,13 +691,27 @@ final class GlowSpotModel: ObservableObject {
         case .moved(let point):
             guard var current = spot, !current.fading,
                   current.point != point else { return }
+            // 【返修批15】拉伸／方向：逐事件位移長度 →
+            // 拉伸目標 1＋min(位移/26, 0.38)，向目標靠攏
+            // 45%（低通防抖）；方向取位移向量角。靜止
+            // （位移→0）時拉伸自然回落、方向雖跳變但斑
+            // 近圓形、旋轉不可見，自洽。
+            let dx = point.x - current.point.x
+            let dy = point.y - current.point.y
+            let dist = hypot(dx, dy)
+            let target = 1 + min(dist / 26, 0.38)
+            current.stretch += (target - current.stretch) * 0.45
+            if dist > 0.5 { current.angle = atan2(dy, dx) }
             current.point = point
             spot = current
         case .ended:
             guard var current = spot, !current.fading else { return }
             current.fading = true
             spot = current
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            // 【返修批15】移除延時 0.35→1.0 s：熄滅動畫
+            // 改 0.9 s 緩衰（AppMotion.glowOut），移除須
+            // 在淡出走完之後，否則尾段被硬切。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 [weak self] in
                 guard let self, self.spot?.fading == true else { return }
                 self.spot = nil
@@ -692,13 +721,18 @@ final class GlowSpotModel: ObservableObject {
 }
 
 /// 背景按壓亮斑（母本 #pageGlow，行 1960–1980／12352–12398）：
-/// 單團 340×340 徑向光、1:1 跟隨（返修批14 回母本單斑
-/// 語義）。深色 screen 混合（中心 rgba(130,175,255,0.15)
-/// → 白 0.05 @42% → 透明 @70%）；淺色 normal（白 0.55
-/// → 0.12 → 透明）。亮起 0.12 s、熄滅 0.3 s（視圖
-/// onAppear 淡入、fading 淡出，位置永不動畫——跟隨必
-/// 須 1:1）。本層位於根層背景之上、內容之下（批 14）：
-/// 光從玻璃背後透上來，不透明元素遮擋之。
+/// 單團徑向光、1:1 跟隨（返修批14 回母本單斑語義）。
+/// 【返修批15・光質重做】Laurent 點名光斑照第二支參考
+/// 視頻（深色介面玻璃膠囊上的鏡面光澤）重做：原 340×340
+/// ＋漸層止點 0.70 硬收尾＝邊界可見的圓形光球、0.3 s
+/// 硬切熄滅；改 440×440、止點拉滿至 1.0 的高斯式柔和
+/// 衰減（峰值同步略降、內容恆可讀）、沿移動方向拉伸
+/// （GlowSpot.stretch）、熄滅改 0.9 s 緩衰。深色 screen
+/// 混合（中心 rgba(130,175,255) 低 alpha → 白 → 透明）；
+/// 淺色 normal（白 → 透明）。亮起 0.25 s（AppMotion.
+/// glowIn）。本層位於根層背景之上、內容之下（批 14）：
+/// 光從玻璃背後透上來，不透明元素遮擋之——與參考影
+/// 片「光澤活在玻璃表面、內容在其上保持清晰」同構。
 struct PageGlowView: View {
     /// 【返修批10】改觀察獨立模型（見 GlowSpotModel）：
     /// 觸摸幀只重繪本層。
@@ -725,14 +759,29 @@ private struct GlowSpotView: View {
         Circle()
             .fill(RadialGradient(
                 stops: theme.isDark
-                    ? [.init(color: Color(red: 130 / 255, green: 175 / 255, blue: 255 / 255).opacity(0.15), location: 0),
-                       .init(color: Color.white.opacity(0.05), location: 0.42),
-                       .init(color: .clear, location: 0.70)]
-                    : [.init(color: Color.white.opacity(0.55), location: 0),
-                       .init(color: Color.white.opacity(0.12), location: 0.42),
-                       .init(color: .clear, location: 0.70)],
-                center: .center, startRadius: 0, endRadius: 170))
-            .frame(width: 340, height: 340)
+                    // 【返修批15】止點重排：原 @0.42→@0.70
+                    // 收尾令光斑有可見邊界（圓形光球感）；
+                    // 改四段高斯式衰減拉滿至 1.0、峰值
+                    // 0.15→0.14，邊界消失、只剩光澤。
+                    ? [.init(color: Color(red: 130 / 255, green: 175 / 255, blue: 255 / 255).opacity(0.14), location: 0),
+                       .init(color: Color.white.opacity(0.05), location: 0.38),
+                       .init(color: Color.white.opacity(0.015), location: 0.68),
+                       .init(color: .clear, location: 1.0)]
+                    : [.init(color: Color.white.opacity(0.5), location: 0),
+                       .init(color: Color.white.opacity(0.14), location: 0.38),
+                       .init(color: Color.white.opacity(0.04), location: 0.68),
+                       .init(color: .clear, location: 1.0)],
+                center: .center, startRadius: 0, endRadius: 220))
+            .frame(width: 440, height: 440)
+            // 【返修批15】沿移動方向拉伸＋旋轉對齊：scale
+            // 與 rotation 只作用於本圖形層、jelly 動畫只
+            // 綁 stretch 值——外層 .position 不受此動畫影
+            // 響，跟隨恆 1:1 無延遲（批 14 的位置不動畫
+            // 紀律不變）。scaleY 反向微縮守體積感。
+            .scaleEffect(x: spot.stretch,
+                         y: 1 - (spot.stretch - 1) * 0.35)
+            .rotationEffect(.radians(spot.angle))
+            .animation(AppMotion.jelly, value: spot.stretch)
             .blendMode(theme.isDark ? .screen : .normal)
             .position(spot.point)
             .opacity(spot.fading ? 0 : (shown ? 1 : 0))
