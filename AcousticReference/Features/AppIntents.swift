@@ -24,6 +24,13 @@ import Foundation
 /// 渲染；AppShortcuts 觸發短語維持繁中＋英文（短語屬
 /// 語音觸發面，不經 .strings）。注意系統層文案跟隨裝
 /// 置語言、非 App 內 L10n 選擇，兩套機制分工不同。
+///
+/// 【返修批20 更正・CI run #70 實證】title／
+/// description／openAppWhenRun 原寫 stored static
+/// var，Swift 6 嚴格併發判 nonisolated global shared
+/// mutable state（18 處 error）。改為計算屬性（蘋果
+/// AppIntents 定式）：回傳值逐字不變、協定要求本為
+/// get-only，語義等價。
 enum PendingAppAction: Equatable {
     case startMetronome(bpm: Int?)
     case stopMetronome
@@ -45,9 +52,9 @@ final class AppIntentCoordinator: ObservableObject {
 // MARK: - 節拍器
 
 struct StartMetronomeIntent: AppIntent {
-    static var title: LocalizedStringResource = "開始節拍器"
-    static var description = IntentDescription("開啟節拍器並開始播放，可指定 BPM。")
-    static var openAppWhenRun = true
+    static var title: LocalizedStringResource { "開始節拍器" }
+    static var description: IntentDescription { IntentDescription("開啟節拍器並開始播放，可指定 BPM。") }
+    static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "BPM", description: "每分鐘拍數（20–300）")
     var bpm: Int?
@@ -60,9 +67,9 @@ struct StartMetronomeIntent: AppIntent {
 }
 
 struct StopMetronomeIntent: AppIntent {
-    static var title: LocalizedStringResource = "停止節拍器"
-    static var description = IntentDescription("停止節拍器播放。")
-    static var openAppWhenRun = true
+    static var title: LocalizedStringResource { "停止節拍器" }
+    static var description: IntentDescription { IntentDescription("停止節拍器播放。") }
+    static var openAppWhenRun: Bool { true }
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -74,9 +81,9 @@ struct StopMetronomeIntent: AppIntent {
 // MARK: - Drone
 
 struct PlayDroneIntent: AppIntent {
-    static var title: LocalizedStringResource = "播放基準音"
-    static var description = IntentDescription("播放指定音名的持續基準音（Drone）。")
-    static var openAppWhenRun = true
+    static var title: LocalizedStringResource { "播放基準音" }
+    static var description: IntentDescription { IntentDescription("播放指定音名的持續基準音（Drone）。") }
+    static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "音名", description: "如 A4、C#3、Eb4", default: "A4")
     var note: String
@@ -92,9 +99,9 @@ struct PlayDroneIntent: AppIntent {
 }
 
 struct StopDroneIntent: AppIntent {
-    static var title: LocalizedStringResource = "停止基準音"
-    static var description = IntentDescription("停止基準音（Drone）播放。")
-    static var openAppWhenRun = true
+    static var title: LocalizedStringResource { "停止基準音" }
+    static var description: IntentDescription { IntentDescription("停止基準音（Drone）播放。") }
+    static var openAppWhenRun: Bool { true }
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -106,9 +113,9 @@ struct StopDroneIntent: AppIntent {
 // MARK: - 開頁
 
 struct OpenTunerIntent: AppIntent {
-    static var title: LocalizedStringResource = "打開調音器"
-    static var description = IntentDescription("開啟 App 並切換到調音器頁。")
-    static var openAppWhenRun = true
+    static var title: LocalizedStringResource { "打開調音器" }
+    static var description: IntentDescription { IntentDescription("開啟 App 並切換到調音器頁。") }
+    static var openAppWhenRun: Bool { true }
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -118,9 +125,9 @@ struct OpenTunerIntent: AppIntent {
 }
 
 struct OpenMetronomeIntent: AppIntent {
-    static var title: LocalizedStringResource = "打開節拍器"
-    static var description = IntentDescription("開啟 App 並切換到節拍器頁。")
-    static var openAppWhenRun = true
+    static var title: LocalizedStringResource { "打開節拍器" }
+    static var description: IntentDescription { IntentDescription("開啟 App 並切換到節拍器頁。") }
+    static var openAppWhenRun: Bool { true }
 
     @MainActor
     func perform() async throws -> some IntentResult {

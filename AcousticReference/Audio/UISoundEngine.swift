@@ -46,7 +46,7 @@ final class UISoundEngine {
     /// 【返修批18・專項 A-1】播放鏈削波硬防線：player →
     /// EQ → limiter → mainMixer（參數與取捨見
     /// PlaybackLimiter）。
-    private var limiter: AVAudioUnitDynamicsProcessor?
+    private var limiter: AVAudioUnitEffect?
     private var compensationDB: Float = 0
     private var bufferCache: [Double: [Kind: AVAudioPCMBuffer]] = [:]
     /// 本引擎是否自行啟用了 session（無人使用路徑）。

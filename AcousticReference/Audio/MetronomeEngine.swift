@@ -469,7 +469,7 @@ final class MetronomeEngine: ObservableObject {
     /// 不經補償、不設本級」自本批起不成立：試聽鏈已比照
     /// 正式鏈插補償 EQ＋limiter（專項 A-2），其 limiter
     /// 在試聽臨時引擎內自持，不經本成員。
-    private var limiter: AVAudioUnitDynamicsProcessor?
+    private var limiter: AVAudioUnitEffect?
     private var compensationDB: Float = 0
     private var sessionAcquired = false
     private var notificationTokens: [NSObjectProtocol] = []

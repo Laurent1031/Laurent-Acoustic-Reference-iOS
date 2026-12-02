@@ -1,4 +1,5 @@
 import AVFoundation
+import AudioToolbox
 import Foundation
 
 /// AVAudioSession 的共享使用者登記：調音（錄音）與節拍器（播放）
@@ -230,15 +231,49 @@ enum PlaybackGainCompensation {
 /// 組合的理論電平）。【返修批19 更正】節拍器試聽鏈
 /// 自本批起比照正式鏈插補償 EQ＋本 limiter（專項
 /// A-2），舊註「不經補償、不設本級」作廢。
+///
+/// 【返修批20 更正・CI run #70 實證】批 18 寫的
+/// `AVAudioUnitDynamicsProcessor` 類型在 SDK 中不存在
+/// （蘋果文件無此類、AVAudioUnit 子類只有 Effect／
+/// Generator／MIDIInstrument／TimeEffect），CI 編譯
+/// cannot find type in scope。DynamicsProcessor 是
+/// 傳統 Audio Unit、無型別化 AVAudioUnit 子類：正規定
+/// 式為 AVAudioUnitEffect(audioComponentDescription:)
+/// 以 kAudioUnitType_Effect／
+/// kAudioUnitSubType_DynamicsProcessor／
+/// kAudioUnitManufacturer_Apple 實例化，再經
+/// AudioUnitSetParameter 以 kDynamicsProcessorParam_*
+/// 設參（批 18 的參數名本就源自這組常數，一一對應）。
+/// 參數值逐字沿用批 18：threshold −0.5、headRoom
+/// 0.1、expansionRatio 1、attackTime 0.001、
+/// releaseTime 0.05、overallGain 0
+/// （kDynamicsProcessorParam_OverallGain；同義的
+/// MasterGain 已被蘋果標 Deprecated，不用）。
+/// ExpansionThreshold 不設：expansionRatio＝1 時擴展
+/// 段斜率為 1、增益恆等，門檻值不影響增益（與批 18
+/// 未設此項等價）。參數於 AU 初始化前寫入（與
+/// AVAudioUnitEQ 型別化屬性的內部做法相同，引擎
+/// attach／prepare 初始化時生效）。
 enum PlaybackLimiter {
-    static func make() -> AVAudioUnitDynamicsProcessor {
-        let unit = AVAudioUnitDynamicsProcessor()
-        unit.threshold = -0.5
-        unit.headRoom = 0.1
-        unit.expansionRatio = 1
-        unit.attackTime = 0.001
-        unit.releaseTime = 0.05
-        unit.overallGain = 0
+    static func make() -> AVAudioUnitEffect {
+        let description = AudioComponentDescription(
+            componentType: kAudioUnitType_Effect,
+            componentSubType: kAudioUnitSubType_DynamicsProcessor,
+            componentManufacturer: kAudioUnitManufacturer_Apple,
+            componentFlags: 0,
+            componentFlagsMask: 0)
+        let unit = AVAudioUnitEffect(audioComponentDescription: description)
+        let audioUnit = unit.audioUnit
+        func setParameter(_ parameter: AudioUnitParameterID, _ value: Float) {
+            _ = AudioUnitSetParameter(audioUnit, parameter,
+                                      kAudioUnitScope_Global, 0, value, 0)
+        }
+        setParameter(kDynamicsProcessorParam_Threshold, -0.5)
+        setParameter(kDynamicsProcessorParam_HeadRoom, 0.1)
+        setParameter(kDynamicsProcessorParam_ExpansionRatio, 1)
+        setParameter(kDynamicsProcessorParam_AttackTime, 0.001)
+        setParameter(kDynamicsProcessorParam_ReleaseTime, 0.05)
+        setParameter(kDynamicsProcessorParam_OverallGain, 0)
         return unit
     }
 }
