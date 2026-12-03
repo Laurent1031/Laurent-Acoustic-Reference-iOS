@@ -285,7 +285,12 @@ struct ContentView: View {
                 .preferredColorScheme(store.effectiveForcedColorScheme)
                 .presentationBackground { theme.background }
         }
-        return withSheets
+        // 【返修批21・CI 修復】run #71 attempt #6 型別檢查
+        // 超時（288:16）：return 段獨自掛 17 個 onChange
+        // 仍過長，沿 run #56 拆法再分三段各自推斷
+        // （withLifecycle／withSceneSync／return），修飾
+        // 器順序、綁定與閉包逐字不變，行為等價。
+        let withLifecycle = withSheets
         // 【返修批16】App Intent 運行中到達：即時執行
         // （冷啟動路徑由 onAppear 排空，見該處註）。
         .onChange(of: intentCoordinator.pending) { _, action in
@@ -337,6 +342,7 @@ struct ContentView: View {
         .onChange(of: metronomeViewModel.capsulePaused) { _, _ in
             refreshMetronomePageVisibility()
         }
+        let withSceneSync = withLifecycle
         // 【返修批7・C5】離開前景（inactive／background）時
         // flush 節拍器 VM 的防抖 persist：600ms 防抖期間被殺
         // 會丟最後變更，進背景先即時落盤即無此窗。
@@ -388,6 +394,7 @@ struct ContentView: View {
                 temperament: newSettings.temperament,
                 justTonicPc: newSettings.justTonicPc)
         }
+        return withSceneSync
         .onChange(of: store.selectedInstrumentId) { _, _ in
             engine.range = store.effectiveRange
         }
