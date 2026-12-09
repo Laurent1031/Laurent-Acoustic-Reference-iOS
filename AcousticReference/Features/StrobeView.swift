@@ -11,10 +11,19 @@ import SwiftUI
 /// 頂部固定冠標（同 GaugeView 0 位冠標）作靜止參照，中心轂點。
 ///
 /// 旋轉：相位錨點（phase／time）由 StrobePhaseTracker 以分析
-/// 幀率（≈94 Hz）給出；本 View 以 TimelineView(.animation)
-/// 在每顯示幀以 angularRate 外推（elapsed 鉗 0.5 s 防背景
-/// 回歸跳變），ProMotion 120 Hz 下運動連續。無訊號或已靜止
-/// 時 paused（凍結圖案、不耗電）。
+/// 幀率（≈94 Hz）給出。舊法（批 21 前）每顯示幀以錨點相位＋
+/// angularRate 外推直接作圖——顯示位置即量測相位的原始累加，
+/// 每個新錨點把逐 hop 量測殘差整筆以位置階梯灌入（≈94 Hz），
+/// 慢轉（小音分偏差）時階梯與真實位移同量級，呈細碎抖動而
+/// 不絲滑（指針路徑已於返修批 4 以顯示時鐘插值治過同病，
+/// 頻閃位置鏈當時未跟進）。【返修批 22】改顯示側連續積分：
+/// 本 View 自持 displayPhase／displayRate，每顯示幀以
+/// displayRate 連續積分位置，displayRate 以 τ=50 ms 趨近
+/// 追蹤器 angularRate（斜率連續；穩態兩者相等，偏差→轉速
+/// 映射 2π·Δf 不變），再以 τ=90 ms 比例回收與錨點外推
+/// 目標的最短弧殘差——錨點階梯攤平為連續拉回，長期位置仍
+/// 鎖定量測相位。追蹤器與錨點語義零變更，只改顯示時間平
+/// 滑。無訊號或已靜止時 paused（凍結圖案、不耗電）。
 ///
 /// 方向約定：patternPhase 遞增（偏高）→ 旋轉角為正 → 本坐標系
 /// （y 向下）正角為視覺順時針，即偏高順時針、偏低逆時針。
@@ -40,6 +49,18 @@ struct StrobeView: View {
 
     /// 旋轉符號開關（見類註解）：+1 = 偏高順時針。
     private static let rotationSign: Double = 1
+
+    /// 顯示側相位驅動狀態（返修批 22，見類註解）：參考型別
+    /// 盒，僅由 Canvas 繪製閉包在主線程存取；不經 @Published
+    /// 發布（TimelineView 本就逐幀重繪，位置無需再觸發視圖
+    /// 更新）。displayPhase 恆歸一至 [0, 2π)。
+    private final class PhaseDriver {
+        var displayPhase: Double?
+        var displayRate: Double = 0
+        var lastDate: Date?
+    }
+
+    @State private var driver = PhaseDriver()
 
     // 盤面幾何（設計坐標 320×190）：中心 (160, 100)、外環
     // 中心半徑 84、厚 14（外緣 91、頂 y=9，底 184）。冠標
@@ -106,12 +127,66 @@ struct StrobeView: View {
         TimelineView(.animation(minimumInterval: nil, paused: isSettled)) { context in
             Canvas { ctx, size in
                 var ctx = ctx
-                let elapsed = min(0.5, max(0, context.date.timeIntervalSince(anchorDate)))
-                let displayPhase = phase + rate * elapsed
+                let displayPhase = advance(to: context.date)
                 draw(in: &ctx, size: size, phase: displayPhase * Self.rotationSign)
             }
         }
         .aspectRatio(320.0 / 190.0, contentMode: .fit)
+    }
+
+    // MARK: - 顯示側相位積分（返修批 22）
+
+    /// 每一顯示幀推進顯示相位，回傳本幀應繪相位（追蹤器相
+    /// 位空間，未乘 rotationSign）。
+    /// - 錨點外推目標 target 與舊法同式（elapsed 鉗 0.5 s），
+    ///   僅作回收基準，不再直接作圖。
+    /// - displayRate 以 τ=50 ms 一階趨近 `rate`：斜率連續，
+    ///   穩態 displayRate ≡ rate（映射不變）。
+    /// - 位置以 displayRate 連續積分，再以 τ=90 ms 比例回收
+    ///   與 target 的最短弧殘差：錨點階梯攤平，長期位置鎖
+    ///   定量測相位。同 date 重複繪製 dt=0，推進量為 0（冪等）。
+    /// - 首幀或 dt > 0.25 s（TimelineView 暫停／背景回歸後
+    ///   首幀）：直接重同步至 target——圖案其間凍結，跳變
+    ///   不可見，與舊法 elapsed 鉗制的凍結行為一致。
+    private func advance(to date: Date) -> Double {
+        let elapsed = min(0.5, max(0, date.timeIntervalSince(anchorDate)))
+        let target = phase + rate * elapsed
+        guard let last = driver.lastDate, let current = driver.displayPhase else {
+            driver.displayPhase = Self.wrapPhase(target)
+            driver.displayRate = rate
+            driver.lastDate = date
+            return driver.displayPhase!
+        }
+        let dt = date.timeIntervalSince(last)
+        driver.lastDate = date
+        if dt > 0.25 {
+            driver.displayPhase = Self.wrapPhase(target)
+            driver.displayRate = rate
+            return driver.displayPhase!
+        }
+        let step = max(0, dt)
+        let rateBlend = 1 - exp(-step / 0.050)
+        driver.displayRate += (rate - driver.displayRate) * rateBlend
+        var next = current + driver.displayRate * step
+        let residual = Self.wrapPi(target - next)
+        next += residual * (1 - exp(-step / 0.090))
+        driver.displayPhase = Self.wrapPhase(next)
+        return driver.displayPhase!
+    }
+
+    /// 弧度歸一至 (−π, π]（與 StrobePhaseTracker.wrapPi 同式）。
+    private static func wrapPi(_ x: Double) -> Double {
+        var r = x.truncatingRemainder(dividingBy: 2 * Double.pi)
+        if r > Double.pi { r -= 2 * Double.pi }
+        if r < -Double.pi { r += 2 * Double.pi }
+        return r
+    }
+
+    /// 弧度歸一至 [0, 2π)（與 StrobePhaseTracker.snapshot 同式）。
+    private static func wrapPhase(_ x: Double) -> Double {
+        var r = x.truncatingRemainder(dividingBy: 2 * Double.pi)
+        if r < 0 { r += 2 * Double.pi }
+        return r
     }
 
     // MARK: - 繪製
