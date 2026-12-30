@@ -94,6 +94,8 @@ final class StrobePhaseTracker {
     private var angularRate: Double = 0
     private var confidence: Double = 0
     private var anchorValid = false
+    private var previousRate: Double = 0
+    private var previousSize = 0
     private var prevPhi: Double = 0
     private var prevFreq: Double = 0
     private var prevTargetMidi: Int = .min
@@ -121,7 +123,9 @@ final class StrobePhaseTracker {
         sampleRate: Double,
         now: TimeInterval
     ) -> StrobeState {
-        guard let freq = detection.frequency, freq > 0, let targetMidi else {
+        guard let freq = detection.frequency, freq.isFinite, freq > 0, let targetMidi,
+              detection.clarity.isFinite, window.count > 1 else {
+            anchorValid = false // Never subtract phase across rejected windows.
             // 無有效音高：相位凍結，角速度與可信度衰減；
             // 逾 280 ms 錨點失效（下次起音重錨，不亂轉）。
             confidence *= 0.85
@@ -140,7 +144,8 @@ final class StrobePhaseTracker {
         // sampleRate——為 0 時 NaN 寫入 patternPhase 且永
         // 久不自愈。現行由 facade 守衛格式速率 >0 而不可
         // 達，此為核心自身防禦縱深：無速率即按無訊號回。
-        guard sampleRate > 0 else {
+        guard sampleRate.isFinite, sampleRate > 0 else {
+            anchorValid = false
             return snapshot(now: now, hasSignal: false)
         }
 
@@ -172,7 +177,11 @@ final class StrobePhaseTracker {
             && abs(freq - prevFreq) / prevFreq > Self.freqJumpGuard
         let gapTooLong = anchorValid && (now - prevTime) > Self.anchorTimeout
 
-        if keyChanged || freqJump || gapTooLong {
+        let discontinuity = previousSize != window.count || previousRate != sampleRate
+            || hopSamples <= 0 || Double(hopSamples) > sampleRate * Self.anchorTimeout
+        previousSize = window.count
+        previousRate = sampleRate
+        if keyChanged || freqJump || gapTooLong || discontinuity {
             // 重錨：只更新錨點，圖案相位不動、角速度減半衰減，
             // 後續 2–3 幀由增量自然帶回正確轉速。
             angularRate *= 0.5

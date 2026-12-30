@@ -152,3 +152,17 @@ extension TunerSettings {
         try c.encode(tuningHapticsOn, forKey: .tuningHapticsOn)
     }
 }
+
+/// 逐欄容錯解碼（返修批7・C1／C2）：decodeIfPresent 在欄位
+/// 「存在但型別不符」或枚舉 rawValue 無法識別時是 throw 的，
+/// 舊版 AppStateFile／TunerSettings／MetronomeSettings 皆以
+/// try decodeIfPresent 逐欄解碼——單一壞欄即整份解碼失敗、
+/// 全設定靜默歸零。此 helper 把失敗收斂為 nil（呼叫端退該
+/// 欄預設），只有容器本身建不起來才 throw。
+extension KeyedDecodingContainer {
+    func tolerantDecodeIfPresent<T: Decodable>(
+        _ type: T.Type, forKey key: Key
+    ) -> T? {
+        (try? decodeIfPresent(type, forKey: key)) ?? nil
+    }
+}

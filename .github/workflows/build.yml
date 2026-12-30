@@ -2,7 +2,7 @@ name: Build unsigned IPA
 
 on:
   push:
-    branches: [main]
+    branches: [main, studio-104]
   workflow_dispatch:
 
 jobs:
@@ -19,6 +19,9 @@ jobs:
 
       - name: Show Xcode version
         run: xcodebuild -version
+
+      - name: Test production vDSP detector and strobe
+        run: bash tools/check-audio.sh
 
       - name: Build app (unsigned)
         run: |

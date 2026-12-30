@@ -62,6 +62,7 @@ final class MetronomeCore: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
 
     // 調度狀態（lock 保護）。
+    private var visualGeneration: UInt64 = 0
     private var playing = false
     private var nextTickSamples: Double = 0
     private var needsInitTick = true
@@ -174,6 +175,7 @@ final class MetronomeCore: @unchecked Sendable {
 
     func startScheduling() {
         lock.lock()
+        visualGeneration &+= 1
         playing = true
         beatIndex = 0
         subIndex = 0
@@ -202,6 +204,7 @@ final class MetronomeCore: @unchecked Sendable {
 
     func stopScheduling() {
         lock.lock()
+        visualGeneration &+= 1
         playing = false
         let wasRampActive = ramp.active
         ramp.active = false
@@ -226,6 +229,7 @@ final class MetronomeCore: @unchecked Sendable {
     /// 播完，其後不再新排點音／震動／視覺。
     func pauseScheduling() {
         lock.lock()
+        visualGeneration &+= 1
         let source = timer
         timer = nil
         lock.unlock()
@@ -276,6 +280,12 @@ final class MetronomeCore: @unchecked Sendable {
         if headroomMs < stats.minHeadroomMs {
             stats.minHeadroomMs = headroomMs
         }
+        // Discard expired emissions but advance their musical state. Bound catch-up
+        // after long suspension or a reset of the player clock.
+        if headroomMs < -2000 || headroomMs > 3500 {
+            nextTickSamples = nowSamples + sampleRate * 0.04
+            lastMainBeatSamples = nil
+        }
         let horizon = nowSamples + 0.12 * sampleRate
         while nextTickSamples < horizon {
             scheduleOne(player: player, hostBaseSeconds: hostBase,
@@ -311,7 +321,9 @@ final class MetronomeCore: @unchecked Sendable {
         let keyLevel = isSub
             ? (countInActive ? (beatIndex == 0 ? 3 : 2) : accentLevel)
             : lvl
-        if keyLevel > 0, !currentBarSilent,
+        let emit = nextTickSamples >= hostBaseSamples
+        if !emit && !isSub { lastMainBeatSamples = nil }
+        if emit, keyLevel > 0, !currentBarSilent,
            let buffer = buffers[ClickKey(timbre: s.timbre, level: keyLevel, isSub: isSub)] {
             let when = AVAudioTime(sampleTime: AVAudioFramePosition(nextTickSamples),
                                    atRate: sampleRate)
@@ -324,13 +336,13 @@ final class MetronomeCore: @unchecked Sendable {
         // 僅主拍（母本同）。——
         let tickHostSeconds = hostBaseSeconds
             + (nextTickSamples - hostBaseSamples) / sampleRate
-        if isSub, !currentBarSilent, keyLevel > 0 {
+        if emit, isSub, !currentBarSilent, keyLevel > 0 {
             HapticsEngine.shared.subdivision(
                 atHostTimeSeconds: tickHostSeconds + Double(s.bluetoothCompMs) / 1000)
         }
 
         // —— 主拍：統計、震動、視覺 ——
-        if !isSub {
+        if emit && !isSub {
             let hostSeconds = tickHostSeconds
             if let last = lastMainBeatSamples {
                 let intervalMs = (nextTickSamples - last) / sampleRate * 1000
@@ -360,8 +372,13 @@ final class MetronomeCore: @unchecked Sendable {
                                         bpm: s.bpm, isSilentBar: currentBarSilent)
             let targetSeconds = hostSeconds + bt
             let deadline = DispatchTime(uptimeNanoseconds: UInt64(max(0, targetSeconds) * 1_000_000_000))
+            let generation = visualGeneration
             visualQueue.asyncAfter(deadline: deadline) { [weak self] in
-                self?.onVisualEvent?(event)
+                guard let self else { return }
+                self.lock.lock()
+                let valid = self.playing && self.visualGeneration == generation
+                self.lock.unlock()
+                if valid { self.onVisualEvent?(event) }
             }
         }
 
