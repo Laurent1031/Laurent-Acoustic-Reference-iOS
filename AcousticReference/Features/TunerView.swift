@@ -1,16 +1,6 @@
 import SwiftUI
 
-/// 調音主畫面（階段 4 補完）：版面自上而下對照母本調音面板
-/// （index.html 行 5230 起）：
-/// Row 1 樂器觸發鈕（分類標籤＋樂器名＋調號籤）＋記譜/實音分段；
-/// Row 2 收藏晶片列＋A4 步進器，其下收藏圓點指示（#25）；
-/// Row 3 主顯示區（頻閃／錶盤可切換，頻閃主模式段）＋音名行
-/// （唱名籤＋純律主音籤 #24 與主音快選列）；
-/// Row 4 目標音列（古箏調號選擇＋目標晶片橫滑）；
-/// Row 5 四格數據卡＋穩定度徽章；底部 Drone 膠囊＋麥克風主按鈕。
-/// 頂欄（品牌＋分段切換＋診斷入口）在 ContentView 殼，本畫面不含。
-/// 版面紀律同前：單欄直向堆疊、提示列與徽章列固定高度，狀態
-/// 切換不重排、不遮擋、不重疊；尺寸錨定螢幕物理高。
+/// Fixed transport below an adaptive, scrollable instrument surface.
 struct TunerView: View {
     @ObservedObject var engine: AudioEngine
     @ObservedObject var store: AppStore
@@ -75,133 +65,55 @@ struct TunerView: View {
         let performance = store.performanceMode
 
         GeometryReader { geo in
-            // 母本 .pitch-note：clamp(36px, 6.4vh, 64px)；
-            // .pitch-octave：clamp(16px, 2.8vh, 26px)。
-            // 演奏態（補強段）：音名 ×1.12、主顯示高度預算
-            // 0.30 → 0.46（輔助列隱藏後釋出的高度歸主顯示）。
             let availH = geo.size.height
-            // 【返修批7・版面分級壓縮（深度檢查 E1/E3）】舊版面
-            // 固定列高直接堆疊：16 Pro 級（可用 689）總高約
-            // 741、溢出 ≈52（麥克風鈕壓進 Home Indicator 區）；
-            // SE 級（可用 555）溢出 ≈136（麥克風鈕整顆出界）。
-            // 改為：列間距／軌跡高按可用高分級收縮，主顯示高
-            // 改由「可用高 − 固定列總高 − 間距 − 頁邊距」的
-            // 餘量決定（下限 48，見 gaugeHeight 註），任何高度下總高恆 ≤ 可用高、
-            // 不溢出、不重疊；餘量充裕時主顯示取自然高（與
-            // 舊版的寬度／比例預算相同），視覺不變。
             let compact = availH < 660
-            let rowSpacing: CGFloat = compact ? 5 : 6
-            let traceHeight: CGFloat = compact ? 30 : 44
-            // 【專屬規範 §A.6】音名尺寸 clamp(36, availH
-            // ×0.064, 上限)：上限 72→56（寬裕級防過大）、
-            // compact 級封頂 40（回收高度給主顯示）。
-            let noteSize = min(compact ? 40 : 56,
-                               max(36, availH * 0.064))
-                * (performance ? 1.12 : 1)
-            let octaveSize = min(26, max(16, availH * 0.028))
-            let naturalGauge = min(
-                (geo.size.width - 32) * 190.0 / 320.0 * (performance ? 1.3 : 1),
-                availH * (performance ? 0.46
-                          : (availH >= 740 ? 0.34 : 0.30))
-            )
-            // 固定列總高（不含主顯示與 Spacer），逐列對現行
-            // 版面實高：樂器卡 40／工具列 32（五維審計 F5：
-            // 分段控件實高＝傳入 26＋6，預算改按實高）／音
-            // 名行 noteSize ×1.21／提示槽 18（訊息單槽輪替，
-            // 恆高，見 statusHint）／麥克風鈕 45.5／數據卡
-            // （上下內距 cardPad＋四格 47＋列距 8＋軌跡）。
-            // 【返修批7 CI修復】ViewBuilder 閉包內不得出現賦值陳述
-            // （其值 () 無法 conform to View）：以立即執行閉包
-            // 算出固定列總高與列距數，數值與舊版逐列實高完全一致。
-            let (fixedExcl, gaps): (CGFloat, Int) = {
-                // 【專屬規範 §A.9】compact 瘦身打包：數據
-                // 卡內距 20→16、收藏/目標列 34→32、軌跡
-                // 30（見 traceHeight），合計回收 12pt 還
-                // 主顯示（F5 工具列 +6 後 SE 主顯示曾被
-                // 壓至 80 下限邊緣，本打包後 ≈90）。
-                let cardPad: CGFloat = compact ? 16 : 20
-                let stripH: CGFloat = compact ? 32 : 34
-                var fixedExcl: CGFloat = 40 + 32 + noteSize * 1.21 + 18 + 45.5
-                    + (cardPad + 47 + 8 + traceHeight)
-                var gaps = 7 // 演奏態：8 列 − 1
-                if !performance {
-                    // 【專屬規範 §A.3】圓點列恆保留 8pt
-                    // （收藏 <2 時為空位）：幾何恆定、預算
-                    // 在任何間距解讀下精確（消 F6 歧義）。
-                    fixedExcl += stripH /* 收藏列 */ + 8 /* 圓點列 */
-                        + stripH /* 目標列 */ + 44 /* Drone */
-                    gaps = 11
-                }
-                if justStripExpanded && store.tunerSettings.temperament == .just {
-                    fixedExcl += 38 // 純律主音快選列 30＋列距 8
-                }
-                return (fixedExcl, gaps)
-            }()
-            let chrome = fixedExcl + CGFloat(gaps) * rowSpacing
-                + 6 + (compact ? 8 : 10)
-            // 【全邏輯複查・中】主顯示下限 80 在「compact＋
-            // 純律快選列展開」時反致溢出：該組合 chrome ≈
-            // 503、SE 可用高 555，餘量僅 ≈52，80 下限把總
-            // 高頂到 583（溢出 ≈28、麥克風鈕被推出頁底）。
-            // 下限改 48：鐵律「絕不溢出」優先於下限偏好；
-            // 常規組合餘量 ≥ 80 時行為與舊版全等（SE 常規
-            // ≈89.9、展開純律時 = 餘量 52 恰入頁）。
-            let gaugeHeight = min(naturalGauge, max(48, availH - chrome))
+            let spacing: CGFloat = compact ? 5 : 8
+            let traceHeight: CGFloat = compact ? 38 : 56
+            let noteSize: CGFloat = min(performance ? 70 : 56, max(40, availH * 0.075))
+            let extra: CGFloat = justStripExpanded && store.tunerSettings.temperament == .just ? 40 : 0
+            let controls: CGFloat = performance ? 0 : (compact ? 132 : 148)
+            let chrome: CGFloat = controls + noteSize * 1.2 + traceHeight + (compact ? 254 : 284) + extra
+            let gaugeHeight = max(148, min((geo.size.width - 32) * 190 / 320, availH - chrome))
 
-            ZStack {
-                // 【返修批14】本頁的全屏底色填層移除：根層
-                // （ContentView）已同色全覆蓋，且亮斑層須位
-                // 於底色之上、本頁內容之下（母本 #pageGlow
-                // 語義）——頁內再鋪不透明底色會把亮斑整層
-                // 遮死（批 9/10 因此被迫把亮斑置頂、邏輯
-                // 錯誤，見 ContentView 批 14 註）。
-                VStack(spacing: rowSpacing) {
-                    headerRow(theme: theme)
-
-                    if !performance {
-                        favoritesRow(theme: theme, compact: compact)
-
-                        favoritesDots(theme: theme)
-                    }
-
-                    // 【返修批3・版面重排】主顯示上方的工具列：
-                    // 全螢幕鈕（左）與頻閃／指針分段（右）自成
-                    // 一列——批2 以「空白角」為由把兩鈕浮在顯示
-                    // 區角上，實機頻閃外環直達角位、兩鈕直接壓
-                    // 在環上（Laurent 截圖點名遮擋＋全歪）。自
-                    // 成一列後遮擋在結構上不可能發生；顯示區本
-                    // 身只保留削波警示覆蓋（瞬時警示、母本同義）。
-                    HStack(alignment: .center) {
-                        immersiveButton(theme: theme)
+            VStack(spacing: 8) {
+                ScrollView(.vertical) {
+                    VStack(spacing: spacing) {
+                        headerRow(theme: theme)
+                        if !performance {
+                            favoritesRow(theme: theme, compact: compact)
+                        }
+                        HStack {
+                            immersiveButton(theme: theme)
+                            Spacer(minLength: 4)
+                            Text(String(format: "±%.1f ¢", store.tunerSettings.toleranceCents))
+                                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                .foregroundStyle(theme.textSecondary)
+                            Spacer(minLength: 4)
+                            displayModeToggle(theme: theme)
+                        }
+                        .frame(minHeight: 36)
                         Spacer(minLength: 0)
-                        displayModeToggle(theme: theme)
+                        TunerLiveDisplay(render: viewModel.render, engine: engine, store: store,
+                                         theme: theme, gaugeHeight: gaugeHeight)
+                        TunerNoteRow(render: viewModel.render, viewModel: viewModel, store: store,
+                                     theme: theme, noteSize: noteSize, octaveSize: noteSize * 0.46,
+                                     justStripExpanded: $justStripExpanded)
+                        statusHint(theme: theme)
+                        if !performance { targetStrip(theme: theme, compact: compact) }
+                        TunerDataCard(render: viewModel.render, viewModel: viewModel, engine: engine,
+                                      store: store, theme: theme, traceHeight: traceHeight,
+                                      pageVisible: store.appMode == .tuner, compact: compact)
+                        Spacer(minLength: 0)
+                        if !performance { droneCapsule(theme: theme) }
                     }
-                    .frame(height: 32)
-
-                    TunerLiveDisplay(render: viewModel.render, engine: engine, store: store, theme: theme, gaugeHeight: gaugeHeight)
-
-                    TunerNoteRow(render: viewModel.render, viewModel: viewModel, store: store, theme: theme, noteSize: noteSize, octaveSize: octaveSize, justStripExpanded: $justStripExpanded)
-
-                    statusHint(theme: theme)
-
-                    if !performance {
-                        targetStrip(theme: theme, compact: compact)
-                    }
-
-                    TunerDataCard(render: viewModel.render, viewModel: viewModel, engine: engine, store: store, theme: theme, traceHeight: traceHeight, pageVisible: store.appMode == .tuner, compact: compact)
-
-                    Spacer(minLength: 0)
-
-                    if !performance {
-                        droneCapsule(theme: theme)
-                    }
-
-                    micControls(theme: theme)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                    .frame(minHeight: max(0, availH - 66))
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 6)
-                .padding(.bottom, compact ? 8 : 10)
-
+                .scrollBounceBehavior(.basedOnSize)
+                micControls(theme: theme)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
             }
         }
         .sheet(isPresented: $showLibrary) {
@@ -243,13 +155,6 @@ struct TunerView: View {
         // 自動開啟麥克風（母本調音頁 pointerdown → ensureMicOn）：
         // autoMicOnEnter 開時點按頁面任意處即啟動；simultaneous
         // 不攔截任何既有手勢與按鈕，關時不觸發（母本預設關）。
-        .simultaneousGesture(
-            TapGesture().onEnded {
-                if store.autoMicOnEnter, !engine.isRunning {
-                    Task { await engine.start() }
-                }
-            }
-        )
         .onDisappear {
             viewModel.viewDidDisappear()
             // 手勢狀態兜底重置（審計修復）：收藏拖曳與目標列
@@ -306,6 +211,9 @@ struct TunerView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture { showLibrary = true }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { showLibrary = true }
 
                 FavoriteStarButton(store: store,
                                    instrumentId: store.selectedInstrument.id,
@@ -320,7 +228,7 @@ struct TunerView: View {
                     .onTapGesture { showLibrary = true }
             }
             .padding(.horizontal, 12)
-            .frame(height: 40)
+            .frame(height: 44)
             .glassBackground(in: RoundedRectangle(cornerRadius: 14, style: .continuous), theme: theme, glassOpacity: store.glassOpacity)
 
             pitchModeSegment(theme: theme)
@@ -343,7 +251,7 @@ struct TunerView: View {
                 get: { store.pitchMode },
                 set: { store.pitchMode = $0 }),
             theme: theme, glassOpacity: store.glassOpacity,
-            fontSize: 12.5, height: 30)
+            fontSize: 13, height: 36)
             .frame(width: 128)
     }
 
@@ -363,8 +271,8 @@ struct TunerView: View {
                 get: { store.tunerDisplayMode },
                 set: { store.tunerDisplayMode = $0 }),
             theme: theme, glassOpacity: store.glassOpacity,
-            fontSize: 12, height: 26)
-            .frame(width: 124)
+            fontSize: 13, height: 34)
+            .frame(width: 132)
     }
 
     // MARK: - Row 2：收藏晶片列＋A4 步進器（母本行 5252）
@@ -595,7 +503,7 @@ struct TunerView: View {
                 store.tunerSettings.a4 = next
                 HapticsEngine.shared.detent()
             } label: {
-                Text(String(format: "A4=%.1f", store.tunerSettings.a4))
+                Text(String(format: "A4  %.1f", store.tunerSettings.a4))
                     .font(.system(size: 12.5, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(theme.textPrimary)
@@ -658,14 +566,15 @@ struct TunerView: View {
                 Text(L10n.t("麦克风权限被拒绝，请到系统设置开启"))
                     .font(.system(size: 12.5))
                     .foregroundStyle(theme.clipWarning)
-                    .lineLimit(1)
+                    .lineLimit(3)
                 Spacer(minLength: 4)
                 Button(L10n.t("前往设置")) {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         openURL(url)
                     }
                 }
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
+                .frame(minHeight: 44)
                 .foregroundStyle(theme.accent)
             } else if let error = slotError {
                 Circle()
@@ -674,7 +583,7 @@ struct TunerView: View {
                 Text(L10n.t(error))
                     .font(.system(size: 12.5))
                     .foregroundStyle(theme.clipWarning)
-                    .lineLimit(1)
+                    .lineLimit(3)
             } else if viewModel.noSignal {
                 // 【專屬規範 S-1】無訊號自報：不留「校音中」
                 // 假運行態（數據卡頻率格同步顯示「—」）。
@@ -684,32 +593,13 @@ struct TunerView: View {
                 Text(L10n.t("未收到讯号 · 检查麦克风"))
                     .font(.system(size: 12.5))
                     .foregroundStyle(theme.clipWarning)
-                    .lineLimit(1)
-            } else {
-                Circle()
-                    .fill(theme.accent)
-                    .frame(width: 7, height: 7)
-                Text(L10n.t("轻点任意处开始校音"))
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(3)
             }
         }
-        .frame(height: 18)
-        .opacity(!engine.permissionDenied && slotError == nil
-                 && !viewModel.noSignal
-                 && engine.isRunning ? 0 : 1)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    // MARK: - Row 4：目標音列（母本行 5282）
-
-    /// 目標音列＋滑奏（母本 stringChips glide，行 8575）：手指
-    /// 按住橫滑，經過的晶片逐一接管鎖定（經 ViewModel 的
-    /// glide 路徑，Drone 改頻走滑音常數、聽感為滑奏）；若列
-    /// 本身開始捲動（內容左緣位移 >2pt），判定為捲動而非
-    /// 滑奏，立即站下並封鎖至手指抬起（母本 scroll 站下＋
-    /// glideBlock 語義）。晶片 frames 與拖動 location 同在
-    /// "targetStrip" 視口座標（捲動時兩者同步移動，命中判定
-    /// 恆以手指當下位置為準——母本 elementFromPoint 等價）。
+    @ViewBuilder
     private func targetStrip(theme: TunerTheme, compact: Bool) -> some View {
         HStack(spacing: 6) {
             if store.selectedInstrument.isGuzheng {
@@ -956,11 +846,11 @@ struct TunerView: View {
             showImmersive = true
             HapticsEngine.shared.tap(milliseconds: 6)
         } label: {
-            Text(L10n.t("全屏"))
+            Label(L10n.t("全屏"), systemImage: "arrow.up.left.and.arrow.down.right")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(theme.textSecondary)
                 .padding(.horizontal, 9)
-                .frame(height: 26)
+                .frame(height: 34)
                 .glassBackground(in: Capsule(), theme: theme, glassOpacity: store.glassOpacity)
         }
         .buttonStyle(GlassPressButtonStyle())
@@ -1060,26 +950,18 @@ struct TunerView: View {
                 Task { await engine.start() }
             }
         } label: {
-            HStack(spacing: 9) {
-                Circle()
-                    .fill(engine.isRunning ? theme.ok : theme.textMuted)
-                    .frame(width: 9, height: 9)
+            HStack(spacing: 10) {
+                Image(systemName: engine.isRunning ? "stop.fill" : "mic.fill")
+                    .accessibilityHidden(true)
                 Text(engine.isRunning ? L10n.t("校音中 · 点击停止") : L10n.t("开启麦克风校音"))
-                    // 【五維審計・排版項7】兩頁主 CTA 字重
-                    // 統一 16 bold（本鈕原 semibold、節拍器
-                    // START 為 bold）；長譯文（俄語 37 字）
-                    // 單行＋縮放下限，防換行撐高按鈕。
-                    .font(.system(size: 16, weight: .bold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.75)
             }
-            .foregroundStyle(theme.textPrimary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .glassBackground(in: Capsule(), theme: theme, glassOpacity: store.glassOpacity)
-            // 【五維審計・設計項5】原手繪平色描邊疊在
-            // glassBackground 的批9 漸變描邊之上、整圈蓋
-            // 住漸變——刪除，描邊以令牌漸變為唯一真源。
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(theme.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(theme.accent, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(GlassPressButtonStyle())
     }
@@ -1237,41 +1119,28 @@ struct TunerNoteRow: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack(alignment: .lastTextBaseline, spacing: 12) {
+            HStack(spacing: 12) {
                 HStack(alignment: .lastTextBaseline, spacing: 2) {
-                    Text(render.noteText)
-                        .font(.system(size: noteSize, weight: .bold))
+                    Text(render.hasNote ? render.noteText : "—")
+                        .font(.system(size: noteSize, weight: .semibold, design: .rounded))
                         .foregroundStyle(noteColor)
-                        .shadow(
-                            color: (render.isInTune || render.noteLocked)
-                                ? theme.ok.opacity(theme.isDark ? 0.42 : 0.28) : .clear,
-                            radius: theme.isDark ? 11 : 7
-                        )
-                        .animation(.easeOut(duration: 0.18), value: render.isInTune)
-                        .animation(.easeOut(duration: 0.18), value: render.noteLocked)
-
                     Text(render.octaveText)
-                        .font(.system(size: octaveSize, weight: .bold))
+                        .font(.system(size: octaveSize, weight: .medium, design: .rounded))
                         .foregroundStyle(theme.textSecondary)
                 }
-
-            // 唱名標籤（母本 .solfege-tag；鎖定時轉 ok 色，母本行 3398）。
-            Text(L10n.t(render.solfegeText))
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(render.noteLocked ? theme.ok : theme.accent)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
-                .glassBackground(in: Capsule(), theme: theme, glassOpacity: store.glassOpacity)
-                .overlay {
-                    Capsule().strokeBorder(
-                        (render.noteLocked ? theme.ok : theme.accent).opacity(0.35),
-                        lineWidth: 1
-                    )
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                Rectangle().fill(theme.textMuted.opacity(0.35))
+                    .frame(width: 1, height: noteSize * 0.76)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(render.hasNote && !viewModel.noSignal ? render.centsDisplayText : "— ¢")
+                        .font(.system(size: noteSize * 0.49, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(render.isInTune ? theme.okText : theme.textPrimary)
+                    Text(L10n.t(render.solfegeText))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(theme.textSecondary)
                 }
-                .animation(.easeOut(duration: 0.18), value: render.noteLocked)
-
-            // 純律主音籤（母本 #24 justTonicPill）：僅純律時顯示，
-            // 點按展開 12 音快選列；母本 haptic(6)。
+                .frame(maxWidth: .infinity, alignment: .leading)
             if store.tunerSettings.temperament == .just {
                 Button {
                     HapticsEngine.shared.tap(milliseconds: 6)
@@ -1293,6 +1162,8 @@ struct TunerNoteRow: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .lineLimit(1)
+        .minimumScaleFactor(0.65)
 
         if store.tunerSettings.temperament == .just && justStripExpanded {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -1383,35 +1254,17 @@ private struct TunerDataCardContent: View {
 
     /// 數據卡標籤組裝（排版項1）：英文介面＝前綴＋譯文，
     /// 其餘語言＝純譯文（格寬不足以容納雙語）。
-    private func metricLabel(_ prefix: String, _ key: String) -> String {
-        store.language == .en ? prefix + " " + L10n.t(key) : L10n.t(key)
-    }
-
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                // 【五維審計・排版項1】標籤原為「英文前綴＋
-                // 譯文」雙語拼接：格寬 ≈74pt 下德語
-                // 「WRITTEN Notiert」≈84pt、俄語 ≈96pt 必
-                // 被截斷。改：英文介面保留雙語（其母本
-                // 觀感），其餘語言只顯示譯文＋縮放下限
-                // 0.75 兜底。
-                MetricBox(theme: theme, glassOpacity: store.glassOpacity,
-                          label: metricLabel("WRITTEN", "记谱"), value: render.writtenText)
-                MetricBox(theme: theme, glassOpacity: store.glassOpacity,
-                          label: metricLabel("CONCERT", "实音"), value: render.concertText)
-                MetricBox(
-                    theme: theme, glassOpacity: store.glassOpacity,
-                    label: metricLabel("CENTS", "音分"),
-                    value: render.centsDisplayText,
-                    valueColor: render.isInTune ? theme.ok : theme.textPrimary
-                )
-                MetricBox(theme: theme, glassOpacity: store.glassOpacity,
-                          label: metricLabel("FREQ", "频率"),
-                          // 【專屬規範 S-1】無訊號時頻率格
-                          // 顯示「—」，不留 0.0 Hz 假讀數。
-                          value: viewModel.noSignal ? "—" : render.frequencyText)
+            HStack(spacing: 4) {
+                MetricBox(theme: theme, label: L10n.t("记谱"), value: render.writtenText)
+                Divider().frame(height: 28)
+                MetricBox(theme: theme, label: L10n.t("实音"), value: render.concertText)
+                Divider().frame(height: 28)
+                MetricBox(theme: theme, label: L10n.t("频率"),
+                          value: !render.hasNote || viewModel.noSignal ? "—" : render.frequencyText)
             }
+            .padding(.vertical, 3)
 
             PitchTraceView(
                 samples: viewModel.traceSamples,
@@ -1432,32 +1285,25 @@ private struct TunerDataCardContent: View {
 /// 視覺參數與舊 metricBox 函數逐項一致。
 private struct MetricBox: View {
     let theme: TunerTheme
-    let glassOpacity: Int
     let label: String
     let value: String
-    var valueColor: Color? = nil
 
     var body: some View {
         VStack(spacing: 3) {
             Text(label)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(theme.textMuted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(theme.textSecondary)
             Text(value)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(valueColor ?? theme.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .foregroundStyle(theme.textPrimary)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.72)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 7)
-        .glassBackground(in: RoundedRectangle(cornerRadius: 12, style: .continuous),
-                         theme: theme, glassOpacity: glassOpacity)
+        .accessibilityElement(children: .combine)
     }
 }
-
 
 struct PitchTraceView: View {
     let samples: [(t: TimeInterval, cents: Double?)]

@@ -32,12 +32,12 @@ struct SettingsGroup<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .glassBackground(in: RoundedRectangle(cornerRadius: 18, style: .continuous),
+        .padding(18)
+        .glassBackground(in: RoundedRectangle(cornerRadius: 22, style: .continuous),
                          theme: theme, glassOpacity: glassOpacity)
     }
 }
@@ -49,13 +49,14 @@ struct SettingsLabel: View {
     var sub: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(theme.textPrimary)
             if let sub {
                 Text(sub)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 13))
+                    .lineSpacing(2)
                     .foregroundStyle(theme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }

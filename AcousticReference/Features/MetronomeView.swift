@@ -17,7 +17,7 @@ struct MetronomeView: View {
     @ObservedObject var store: AppStore
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var breathing = false
+    @FocusState private var editingBpm: Bool
     @State private var showEditor = false
     @State private var editorText = ""
     @State private var editorStartBpm = 0
@@ -47,69 +47,38 @@ struct MetronomeView: View {
             // 拖動不再被捲動手勢半路取消——返修批1 實機
             // 「推桿中途數字卡在中間」正是捲動取消 onEnded、
             // 里程表凍結在小數位置；VM 另有看門狗雙保險。
-            let contentWidth = geo.size.width - 32
-            // 【返修批7・E2/E4】短屏緊湊級：各列定高收縮、
-            // 間距收窄，把高度還給舞台；緊湊級下同開 BPM
-            // 編輯列時再隱藏圓點列與預置列（E4）。
-            // 【五維審計 F2／專屬規範 §0.2】門檻 640→660 與
-            // 調音頁統一：舊制下 availH 642（X 級）不進緊湊
-            // 級、編輯＋分組同開時舞台僅 57 而推子最小全高
-            // 76，上下限籤溢出舞台壓鄰列；統一門檻後 X 級
-            // 走緊湊軌、舞台 237，夾縫消失。
+            let contentWidth = max(0, geo.size.width - 32)
             let compact = geo.size.height < 660
-
-            ZStack {
-                // 【返修批14】本頁的全屏底色填層移除：理由
-                // 同 TunerView 批 14 註（根層同色全覆蓋＋亮
-                // 斑層須在底色之上、內容之下）。
-                VStack(spacing: compact ? 5 : 9) {
-                    hintRow(theme: theme, compact: compact)
-                    controlRow(theme: theme, compact: compact)
-                    // 【五維審計 F7／專屬規範 §B.7】compact 級
-                    // 編輯列移至控制列之下：原位（舞台之下）
-                    // 在 SE 上底緣落入數字鍵盤區 ≈14pt；移位
-                    // 後底緣螢幕 y ≈210、距鍵盤頂 >240pt，
-                    // 結構性免疫。常規級維持舞台下原位。
-                    if compact && showEditor {
-                        editorRow(theme: theme)
-                    }
-                    if !(compact && showEditor) {
-                        dotsRow(theme: theme, width: contentWidth,
-                                compact: compact)
-                    }
-                    GeometryReader { stageGeo in
-                        // 【返修批7・E2】錶盤下限改隨舞台可用
-                        // 高：舊下限 120 在 SE 舞台僅 74pt 時
-                        // 上下各溢出 ≈23pt 壓圓點／步進列。
-                        // 【五維審計 F2／專屬規範 §B.4】下限
-                        // 56→72，與推子最小全高（railH 下限
-                        // 36＋上下籤 36）對齊——舊制兩下限間
-                        // 的 56–76 夾區令推子繪出舞台框。
-                        // 【專屬規範 §B.4/G3】寬裕級（availH
-                        // ≥740）錶盤帽 208→248：大屏舞台原空
-                        // 置 28% 環帶，帽隨級放寬。
-                        let dialCap: CGFloat = geo.size.height >= 740 ? 248 : 208
-                        let dialSize = min(dialCap, max(72, min(stageGeo.size.height,
-                                                            contentWidth * 0.56)))
-                        stageRow(theme: theme, dialSize: dialSize,
-                                 railHeight: dialSize)
-                            .frame(width: stageGeo.size.width,
-                                   height: stageGeo.size.height)
-                    }
-                    .frame(maxHeight: .infinity)
-                    steppersRow(theme: theme)
-                    if showEditor && !compact { editorRow(theme: theme) }
-                    if !(compact && showEditor) {
+            let groupHeight: CGFloat = viewModel.settings.groupingAvailable ? 62 : 0
+            let fixed: CGFloat = (compact ? 464 : 530) + groupHeight + (showEditor ? 46 : 0)
+            let stageHeight = max(148, geo.size.height - fixed)
+            let dialSize = min(248, stageHeight - 8, contentWidth * 0.62)
+            VStack(spacing: 8) {
+                ScrollView {
+                    VStack(spacing: compact ? 6 : 9) {
+                        hintRow(theme: theme, compact: compact)
+                        controlRow(theme: theme, compact: compact)
+                        dotsRow(theme: theme, width: contentWidth, compact: compact)
+                        stageRow(theme: theme, dialSize: dialSize, railHeight: dialSize)
+                            .frame(height: stageHeight)
+                        steppersRow(theme: theme)
+                        if showEditor { editorRow(theme: theme) }
                         tempoPresetRow(theme: theme)
+                        bentoGrid(theme: theme, compact: compact)
                     }
-                    bentoGrid(theme: theme, compact: compact)
-                    startButton(theme: theme, compact: compact)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                    .frame(minHeight: max(0, geo.size.height - 68))
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 2)
-                .padding(.bottom, 8)
-
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+                startButton(theme: theme, compact: compact)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
             }
+        }
+        .onChange(of: store.appMode) { _, mode in
+            if mode != .metronome { showEditor = false }
         }
         .onChange(of: engine.lastError) { _, error in
             if let error { viewModel.showToast(error) }
@@ -411,13 +380,26 @@ struct MetronomeView: View {
             let ratio = Double(viewModel.settings.bpm - MetronomeSettings.bpmMin)
                 / Double(viewModel.settings.bpmMaxNow - MetronomeSettings.bpmMin)
             return ZStack {
-                Circle()
-                    .stroke(theme.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08),
-                            lineWidth: 6)
+                Circle().fill(theme.accent.opacity(theme.isDark ? 0.055 : 0.04))
+                Circle().stroke(theme.textMuted.opacity(0.22), lineWidth: 3)
+                Canvas { context, bounds in
+                    let r = bounds.width / 2
+                    for index in 0..<60 {
+                        let a = Double(index) * Double.pi / 30
+                        let major = index % 5 == 0
+                        let d = r - (major ? 15 : 10)
+                        var tick = Path()
+                        tick.move(to: CGPoint(x: r + (r - 6) * sin(a), y: r - (r - 6) * cos(a)))
+                        tick.addLine(to: CGPoint(x: r + d * sin(a), y: r - d * cos(a)))
+                        context.stroke(tick, with: .color(theme.textMuted.opacity(major ? 0.8 : 0.4)),
+                                       lineWidth: major ? 1.5 : 0.8)
+                    }
+                }
+                .allowsHitTesting(false)
                 Circle()
                     .trim(from: 0, to: max(0.001, ratio))
                     .stroke(theme.accent,
-                            style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                            style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 2) {
                     odometer
@@ -437,6 +419,17 @@ struct MetronomeView: View {
             // numberDrag 優先——數字區走 numberDrag、其餘
             // 錶盤走 dialDrag（返修批2 按鍵審計定版）。
             .gesture(dialDrag)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("BPM")
+            .accessibilityValue(String(viewModel.settings.bpm))
+            .accessibilityAction { onTapNumber() }
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: viewModel.stepBpm(1)
+                case .decrement: viewModel.stepBpm(-1)
+                @unknown default: break
+                }
+            }
         }
 
         /// BPM 里程表（母本 .bpm-num/.bpm-col：條帶兩圈
@@ -446,8 +439,8 @@ struct MetronomeView: View {
             // 僅短屏擠壓時出現）三位數字寬 ≈50 仍塞得進
             // 56pt 下限錶盤，不再溢出圓外。
             let fontSize = min(52, max(26, size * 0.30))
-            let digitH = fontSize
-            let digitW = fontSize * 0.62
+            let digitH = fontSize * 1.12
+            let digitW = fontSize * 0.66
             return HStack(spacing: 1) {
                 odoColumn(index: 0, fontSize: fontSize, digitH: digitH)
                     .frame(width: dial.odoHundredsBlank ? 0 : digitW)
@@ -472,6 +465,7 @@ struct MetronomeView: View {
             ForEach(0..<20, id: \.self) { i in
                 Text("\(i % 10)")
                     .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(theme.textPrimary)
                     .frame(height: digitH)
                     .clipped()
@@ -730,6 +724,13 @@ struct MetronomeView: View {
         HStack(spacing: 8) {
             TextField("BPM", text: $editorText)
                 .keyboardType(.numberPad)
+                .focused($editingBpm)
+                .onAppear { editingBpm = true }
+                .onSubmit { commitEditor() }
+                .onChange(of: editorText) { _, text in
+                    let digits = String(text.filter { $0.isNumber }.prefix(3))
+                    if digits != text { editorText = digits }
+                }
                 .font(.system(size: 16, weight: .semibold))
                 .multilineTextAlignment(.center)
                 .frame(width: 90)
@@ -944,7 +945,7 @@ struct MetronomeView: View {
                     .foregroundStyle(theme.textMuted)
             }
             .padding(.horizontal, 14)
-            .frame(height: compact ? 38 : 42)
+            .frame(height: 46)
             .glassBackground(in: RoundedRectangle(cornerRadius: 14, style: .continuous), theme: theme, glassOpacity: store.glassOpacity)
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
@@ -955,15 +956,19 @@ struct MetronomeView: View {
                            title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(theme.textMuted)
             HStack(spacing: 4) {
                 Text(value)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
+                    .minimumScaleFactor(0.72)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(theme.textMuted)
             }
         }
@@ -1144,29 +1149,21 @@ struct MetronomeView: View {
                             .frame(width: g.size.width * viewModel.rampState.progress)
                     }
                 }
-                Text(viewModel.isPlaying ? L10n.t("停止节拍器 · STOP") : L10n.t("启动节拍器 · START"))
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
+                HStack(spacing: 10) {
+                    Image(systemName: viewModel.isPlaying ? "stop.fill" : "play.fill")
+                        .accessibilityHidden(true)
+                    Text(viewModel.isPlaying ? L10n.t("停止节拍器 · STOP") : L10n.t("启动节拍器 · START"))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                }
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(theme.onAccent)
+                .frame(maxWidth: .infinity)
             }
-            .frame(height: compact ? 46 : 52)
-            .brightness(viewModel.isPlaying && breathing ? 0.09 : 0)
+            .frame(height: compact ? 50 : 52)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(GlassPressButtonStyle())
-        .onChange(of: viewModel.isPlaying) { _, playing in
-            // 母本 metroRunBreathe：1.5 s ease-in-out 往復，僅運行中。
-            // 以 withAnimation 啟停，避免 repeatForever 在回程殘留。
-            if playing {
-                withAnimation(.easeInOut(duration: 1.5)
-                    .repeatForever(autoreverses: true)) {
-                    breathing = true
-                }
-            } else {
-                withAnimation(.easeOut(duration: 0.3)) {
-                    breathing = false
-                }
-            }
-        }
     }
 }
 

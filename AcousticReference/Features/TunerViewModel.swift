@@ -170,8 +170,9 @@ final class TunerRenderState: ObservableObject {
 
     /// 音分文字（母本 paintCentsTexts 格式：正數帶 +、一位小數、" ¢"）。
     var centsDisplayText: String {
-        let body = String(format: "%.1f", displayCents)
-        return (displayCents > 0 ? "+" + body : body) + " ¢"
+        let rounded = (displayCents * 10).rounded(.toNearestOrEven) / 10
+        let body = String(format: "%.1f", rounded == 0 ? 0.0 : rounded)
+        return (rounded > 0 ? "+" + body : body) + " ¢"
     }
 }
 

@@ -3,13 +3,13 @@ import UIKit
 
 /// 調音主畫面的設計 token，逐項對照母本 CSS 變量（index.html 行 151–198）。
 ///
-/// 深色：--accent #0A84FF、--ok #30D158、--needle-color #F5F5F7、
-/// --text-primary #F5F5F7、--text-secondary rgba(235,235,245,.6)、
+/// 深色：--accent #77C3FF、--ok #56E5B2、--needle-color #EDF5FD、
+/// --text-primary #EDF5FD、--text-secondary rgba(235,235,245,.6)、
 /// --text-muted rgba(235,235,245,.34)。
-/// 淺色：--accent #007AFF、--ok #34C759、--needle-color #1D1D1F、
-/// --text-primary #1D1D1F、--text-secondary #334155、--text-muted #526071；
-/// 音名準音色淺色另用 #248A3D（母本行 4645 的對比度修正）。
-/// 偏差弧的「偏高」色 #FF9F0A 為母本 paintGauge 寫死值，雙主題相同。
+/// 淺色：--accent #095FA8、--ok #008563、--needle-color #13283C、
+/// --text-primary #13283C、--text-secondary #344D63、--text-muted #51657A；
+/// 音名準音色淺色另用 #00694E（母本行 4645 的對比度修正）。
+/// 偏差弧的「偏高」色 #FFB061 為母本 paintGauge 寫死值，雙主題相同。
 ///
 /// 樂池暗紅（補強段新增第三態，母本無）：近黑底＋全套前景收進
 /// 紅色譜、低亮度護夜視——accent 深紅、ok 亮朱紅（在單色紅
@@ -37,7 +37,7 @@ struct TunerTheme {
     let textPrimary: Color
     let textSecondary: Color
     let textMuted: Color
-    /// 偏差弧偏高色（母本 #FF9F0A 寫死）。
+    /// 偏差弧偏高色（母本 #FFB061 寫死）。
     let sharp: Color
     /// 警示色（母本 --warn：深色 #FFD60A／淺色 #FF9500，行 157／196）：
     /// 收藏星標蹦出特效的火花色（母本 .burst-dot）。
@@ -104,23 +104,23 @@ struct TunerTheme {
 
     static let dark = TunerTheme(
         kind: .dark,
-        accent: Color(hex: 0x0A84FF),
-        ok: Color(hex: 0x30D158),
-        okText: Color(hex: 0x30D158),
-        needle: Color(hex: 0xF5F5F7),
-        textPrimary: Color(hex: 0xF5F5F7),
-        textSecondary: Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255, opacity: 0.6),
+        accent: Color(hex: 0x77C3FF),
+        ok: Color(hex: 0x56E5B2),
+        okText: Color(hex: 0x56E5B2),
+        needle: Color(hex: 0xEDF5FD),
+        textPrimary: Color(hex: 0xEDF5FD),
+        textSecondary: Color(red: 196 / 255, green: 214 / 255, blue: 231 / 255, opacity: 1),
         // 【五維審計・排版項6】muted 0.34 在近黑底上對比
         // ≈2.4:1，承載資訊的小字（數據卡標籤/tile 標題）
         // 遠低於 AA。升 0.55（≈4.9:1）；純裝飾元素如需
         // 更弱層級，另以 opacity 疊加處理，不回降令牌。
-        textMuted: Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255, opacity: 0.55),
-        sharp: Color(hex: 0xFF9F0A),
+        textMuted: Color(red: 159 / 255, green: 181 / 255, blue: 201 / 255, opacity: 1),
+        sharp: Color(hex: 0xFFB061),
         warn: Color(hex: 0xFFD60A),
         clipWarning: Color(hex: 0xFF453A),
         beatStrongGradient: [Color(hex: 0x3CE068), Color(hex: 0x28B850)],
-        beatNormalGradient: [Color(hex: 0x2B95FF), Color(hex: 0x0A84FF)],
-        countInGradient: [Color(hex: 0xFFB340), Color(hex: 0xFF9F0A)],
+        beatNormalGradient: [Color(hex: 0x2B95FF), Color(hex: 0x77C3FF)],
+        countInGradient: [Color(hex: 0xFFB340), Color(hex: 0xFFB061)],
         faderFillColors: [Color.white, Color.white, Color(hex: 0xEDF1F9)],
         faderGlyphCovered: Color(hex: 0x0B4FD6),
         faderGlyphUncovered: .white,
@@ -129,19 +129,19 @@ struct TunerTheme {
 
     static let light = TunerTheme(
         kind: .light,
-        accent: Color(hex: 0x007AFF),
-        ok: Color(hex: 0x34C759),
-        okText: Color(hex: 0x248A3D),
-        needle: Color(hex: 0x1D1D1F),
-        textPrimary: Color(hex: 0x1D1D1F),
-        textSecondary: Color(hex: 0x334155),
-        textMuted: Color(hex: 0x526071),
-        sharp: Color(hex: 0xFF9F0A),
+        accent: Color(hex: 0x095FA8),
+        ok: Color(hex: 0x008563),
+        okText: Color(hex: 0x00694E),
+        needle: Color(hex: 0x13283C),
+        textPrimary: Color(hex: 0x13283C),
+        textSecondary: Color(hex: 0x344D63),
+        textMuted: Color(hex: 0x51657A),
+        sharp: Color(hex: 0xB04B08),
         warn: Color(hex: 0xFF9500),
         clipWarning: Color(hex: 0xD70015),
         beatStrongGradient: [Color(hex: 0x3CE068), Color(hex: 0x28B850)],
-        beatNormalGradient: [Color(hex: 0x2B95FF), Color(hex: 0x0A84FF)],
-        countInGradient: [Color(hex: 0xFFB340), Color(hex: 0xFF9F0A)],
+        beatNormalGradient: [Color(hex: 0x2B95FF), Color(hex: 0x77C3FF)],
+        countInGradient: [Color(hex: 0xFFB340), Color(hex: 0xB04B08)],
         faderFillColors: [Color.white, Color(hex: 0xF7FAFF)],
         faderGlyphCovered: Color(hex: 0x0B4FD6),
         faderGlyphUncovered: Color(hex: 0x3A3A3C),
@@ -154,7 +154,7 @@ struct TunerTheme {
     /// 弧段在暗背景上呈暗紅，與 ok 的亮形成對照）。
     static let pit = TunerTheme(
         kind: .pit,
-        accent: Color(hex: 0xC62F3B),
+        accent: Color(hex: 0xE47769),
         ok: Color(hex: 0xFF5A36),
         okText: Color(hex: 0xFF5A36),
         needle: Color(hex: 0xE8CFC8),
@@ -164,8 +164,8 @@ struct TunerTheme {
         // 基色提亮一檔 (216,150,140)→(226,170,160)、
         // alpha 升至 0.72／0.52。
         textSecondary: Color(red: 226 / 255, green: 170 / 255, blue: 160 / 255, opacity: 0.72),
-        textMuted: Color(red: 226 / 255, green: 170 / 255, blue: 160 / 255, opacity: 0.52),
-        sharp: Color(hex: 0x8E2F26),
+        textMuted: Color(red: 226 / 255, green: 170 / 255, blue: 160 / 255, opacity: 0.77),
+        sharp: Color(hex: 0xC25545),
         warn: Color(hex: 0xC98F3D),
         clipWarning: Color(hex: 0xFF7847),
         beatStrongGradient: [Color(hex: 0xFF6A4D), Color(hex: 0xD63A22)],
@@ -177,10 +177,8 @@ struct TunerTheme {
         favoriteStar: Color(hex: 0xC98F3D)
     )
 
-    /// 頁面背景：母本深色為頂部 #17171A → #000 的徑向漸層，
-    /// 淺色為 #FFFFFF → #F2F2F7；以 RadialGradient 近似（玻璃真折射
-    /// 與動態背景屬後續階段，此處只做靜態等價）。
-    /// pit：頂部 #140404（近黑帶暗紅）→ #000。
+    var onAccent: Color { isDark ? (isPit ? Color(hex: 0x240706) : Color(hex: 0x071827)) : .white }
+
     @ViewBuilder
     var background: some View {
         if let customBackground {
@@ -254,41 +252,8 @@ struct TunerTheme {
     private var themedBackground: some View {
         switch kind {
         case .dark:
-            ZStack {
-                Color.black
-                RadialGradient(
-                    colors: [Color(hex: 0x17171A), Color.clear],
-                    center: .top, startRadius: 0, endRadius: 560
-                )
-                // 【返修批8】環境微光（靜態）：真液態玻璃要
-                // 有內容可折射——純黑底上系統玻璃只剩漫射
-                // 霧面、讀作乳灰塑膠（批7 實機）。比照開屏
-                // 三團柔光的語言，在頁底鋪極淡的藍／紫／青
-                // 光暈（靜止圖層、零逐幀成本），玻璃的折射
-                // 與邊緣高光由此承載；濃度壓在文字對比無感
-                // 的範圍內。
-                // 【返修批10】環境光整體加強＋補中央一團：
-                // 批9 濃度下玻璃背後近乎純黑、無可折射內
-                // 容，透明玻璃只剩輪廓；中央主顯示區補一
-                // 團極淡 accent 光，令中部卡片也有色彩邊
-                // 界可折射（文字對比經實測範圍仍無感）。
-                RadialGradient(
-                    colors: [Color(hex: 0x0A84FF).opacity(0.14), Color.clear],
-                    center: UnitPoint(x: 0.10, y: 0.04),
-                    startRadius: 0, endRadius: 340)
-                RadialGradient(
-                    colors: [Color(hex: 0xBF5AF2).opacity(0.10), Color.clear],
-                    center: UnitPoint(x: 0.92, y: 0.36),
-                    startRadius: 0, endRadius: 380)
-                RadialGradient(
-                    colors: [Color(hex: 0x64D2FF).opacity(0.08), Color.clear],
-                    center: UnitPoint(x: 0.45, y: 1.02),
-                    startRadius: 0, endRadius: 420)
-                RadialGradient(
-                    colors: [Color(hex: 0x0A84FF).opacity(0.05), Color.clear],
-                    center: UnitPoint(x: 0.5, y: 0.44),
-                    startRadius: 0, endRadius: 300)
-            }
+            LinearGradient(colors: [Color(hex: 0x162F46), Color(hex: 0x0E2032), Color(hex: 0x08111D)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
         case .pit:
             ZStack {
                 Color.black
@@ -299,7 +264,7 @@ struct TunerTheme {
                 // 【返修批8】同 dark 的環境微光，換樂池暗紅
                 // 家族、濃度更收。
                 RadialGradient(
-                    colors: [Color(hex: 0x8E2F26).opacity(0.12), Color.clear],
+                    colors: [Color(hex: 0xC25545).opacity(0.12), Color.clear],
                     center: UnitPoint(x: 0.10, y: 0.04),
                     startRadius: 0, endRadius: 340)
                 RadialGradient(
@@ -309,21 +274,8 @@ struct TunerTheme {
             }
         case .light:
             ZStack {
-                Color(hex: 0xF2F2F7)
-                RadialGradient(
-                    colors: [Color.white, Color.clear],
-                    center: .top, startRadius: 0, endRadius: 560
-                )
-                // 【返修批8】淺色同鋪極淡微光，給 .clear
-                // 鏡片與玻璃面留可折射的色彩邊界。
-                RadialGradient(
-                    colors: [Color(hex: 0x0A84FF).opacity(0.05), Color.clear],
-                    center: UnitPoint(x: 0.10, y: 0.04),
-                    startRadius: 0, endRadius: 340)
-                RadialGradient(
-                    colors: [Color(hex: 0xBF5AF2).opacity(0.04), Color.clear],
-                    center: UnitPoint(x: 0.92, y: 0.36),
-                    startRadius: 0, endRadius: 380)
+                LinearGradient(colors: [.white, Color(hex: 0xE7EFF5)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
             }
         }
     }
@@ -334,7 +286,7 @@ extension TunerTheme {
     var glassTintBase: Color {
         switch kind {
         case .light: return .white
-        case .dark: return Color(red: 38 / 255, green: 38 / 255, blue: 42 / 255)
+        case .dark: return Color(hex: 0x1A3045)
         case .pit: return Color(red: 26 / 255, green: 9 / 255, blue: 9 / 255)
         }
     }
@@ -565,47 +517,7 @@ struct GlassSurface<S: InsettableShape>: View {
             .glassEffect(theme.glass(glassOpacity), in: shape)
             .overlay {
                 if !reduceTransparency {
-                    shape.fill(theme.glassIridescentWash)
-                        .blendMode(.overlay)
-                }
-            }
-            .overlay {
-                if !reduceTransparency {
-                    shape.fill(theme.glassRadialHighlight)
-                }
-            }
-            // 【返修批10・立體與流動感】凝膠穹光與底部內
-            // 影：頂部一道自上而下衰減的穹面光（玻璃厚度
-            // 的受光面）＋底部極淡內影（厚度陰影面）——
-            // 批9 只有左上徑向一斑，大面仍讀作平面；穹光
-            // 給出「微凸凝膠」的體積，Laurent 規範二點名
-            // 要的立體感由此承載。皆靜態漸層、零逐幀成本。
-            .overlay {
-                if !reduceTransparency {
-                    shape.fill(LinearGradient(
-                        stops: [.init(color: (theme.isPit
-                                    ? Color(red: 0.91, green: 0.81, blue: 0.78)
-                                    : Color.white)
-                                    .opacity(theme.isDark ? 0.10 : 0.16),
-                                      location: 0),
-                                .init(color: .clear, location: 0.45)],
-                        startPoint: .top, endPoint: .bottom))
-                }
-            }
-            .overlay {
-                if !reduceTransparency {
-                    shape.fill(LinearGradient(
-                        stops: [.init(color: .clear, location: 0.72),
-                                .init(color: Color.black
-                                    .opacity(theme.isDark ? 0.10 : 0.05),
-                                      location: 1)],
-                        startPoint: .top, endPoint: .bottom))
-                }
-            }
-            .overlay {
-                if !reduceTransparency {
-                    shape.strokeBorder(theme.glassStrokeGradient,
-                                       lineWidth: 1)
+                    shape.strokeBorder(theme.glassStrokeGradient, lineWidth: 0.75)
                 }
             }
     }

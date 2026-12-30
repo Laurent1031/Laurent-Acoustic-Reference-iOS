@@ -50,10 +50,17 @@ struct GaugeView: View {
                 }
                 // 數字標籤以 SwiftUI Text 疊加定位（不經 Canvas 縮放，
                 // 字體大小 = 8.5 × s，確保縮放行為確定）。
+                ForEach([-1, 1], id: \.self) { side in
+                    Text(side < 0 ? "♭" : "♯")
+                        .font(.system(size: 22 * s, weight: .medium))
+                        .foregroundStyle(side < 0 ? theme.accent : theme.sharp)
+                        .position(x: ox + (160 + CGFloat(side) * 122) * s, y: oy + 146 * s)
+                        .accessibilityHidden(true)
+                }
                 ForEach(Self.majorTicks.filter { $0 != 0 }, id: \.self) { c in
-                    let p = Self.point(cents: Double(c), radius: Self.r - 21)
+                    let p = Self.point(cents: Double(c), radius: Self.r - 23)
                     Text(c > 0 ? "+\(c)" : "\(c)")
-                        .font(.system(size: 8.5 * s, weight: .bold, design: .monospaced))
+                        .font(.system(size: 9.5 * s, weight: .medium, design: .monospaced))
                         .foregroundStyle(theme.textMuted)
                         .position(x: ox + p.x * s, y: oy + p.y * s)
                 }
@@ -98,16 +105,9 @@ struct GaugeView: View {
     /// 大點數越多）。僅主線程繪製語境存取（Canvas 閉包），
     /// 故以 nonisolated(unsafe) 單槽保存最近一組（tol, Path）；
     /// 鍵不合即重建，與逐幀重算結果逐字相同。
-    nonisolated(unsafe) private static var bandCache: (tol: Double, path: Path)?
-
     private static func bandPath(tol: Double) -> Path {
-        if let bandCache, bandCache.tol == tol { return bandCache.path }
-        let path = arcPath(c0: -tol, c1: tol, radius: r - 1)
-        bandCache = (tol: tol, path: path)
-        return path
+        arcPath(c0: -tol, c1: tol, radius: r - 1)
     }
-
-    // MARK: - 幾何（母本 gaugePoint）
 
     private static func point(cents: Double, radius: Double) -> CGPoint {
         let rad = ((cents / 50) * maxDeg - 90) * Double.pi / 180
@@ -148,7 +148,7 @@ struct GaugeView: View {
         let clamped = min(50, max(-50, cents))
         let deg = (clamped / 50) * maxDeg
         let rad = deg * Double.pi / 180
-        let length = r * 0.16
+        let length = r * 0.08
         var path = Path()
         path.move(to: CGPoint(x: cx, y: cy))
         path.addLine(to: CGPoint(
@@ -160,12 +160,18 @@ struct GaugeView: View {
 
     // MARK: - 繪製（母本 paintGauge 順序：band→devArc→ticks→trail2→trail1→ghost→needle）
 
+    private static let outerRail = arcPath(c0: -50, c1: 50, radius: r + 4)
+    private static let innerRail = arcPath(c0: -50, c1: 50, radius: r - 35)
+    private static let collar = Path(ellipseIn: CGRect(x: cx - 9, y: cy - 9, width: 18, height: 18))
+
     private func drawGauge(in ctx: inout GraphicsContext) {
         // 【全邏輯複查・低】容差帶取樣鉗制：tol 為用戶
         // 任意值（設定層可 >50），arcPath 的 point() 不
         // 鉗 cents，tol >50 時色帶兩端會繞過錶盤 ±50
         // 端點與刻度弧錯位（偏差弧與針本有鉗制、此處
         // 補齊）；帶寬語義不變（≥50 即全弧）。
+        ctx.stroke(Self.outerRail, with: .color(theme.textSecondary.opacity(0.33)), lineWidth: 0.85)
+        ctx.stroke(Self.innerRail, with: .color(theme.textSecondary.opacity(0.18)), lineWidth: 0.7)
         let tol = min(50, max(0, tolerance))
         let clamped = min(50, max(-50, cents))
 
@@ -193,7 +199,7 @@ struct GaugeView: View {
             let isMajor = c.truncatingRemainder(dividingBy: 10) == 0
             ctx.stroke(
                 tick.path,
-                with: .color(abs(c) <= tol ? theme.ok : theme.textMuted),
+                with: .color(abs(c) <= tol ? theme.ok : (isMajor ? theme.textPrimary : theme.textMuted.opacity(0.7))),
                 style: StrokeStyle(lineWidth: c == 0 ? 2.8 : isMajor ? 1.7 : 1.0)
             )
         }
@@ -229,13 +235,15 @@ struct GaugeView: View {
             with: .color(theme.needle.opacity(0.45)),
             style: StrokeStyle(lineWidth: 2.4, lineCap: .round)
         )
-        let armColor = inTune ? theme.ok : (micActive ? theme.accent : theme.needle)
+        let armColor = inTune ? theme.ok : (micActive ? (clamped > tol ? theme.sharp : theme.accent) : theme.needle)
         ctx.stroke(
             Self.armPath(cents: clamped, length: Self.r - 3),
             with: .color(armColor),
             style: StrokeStyle(lineWidth: 2.8, lineCap: .round)
         )
-        let hubColor = inTune ? theme.ok : theme.needle
+        ctx.fill(Self.collar, with: .color(theme.glassTintBase))
+        ctx.stroke(Self.collar, with: .color(armColor.opacity(0.6)), lineWidth: 1)
+        let hubColor = armColor
         ctx.fill(Self.hubPath, with: .color(hubColor))
     }
 }

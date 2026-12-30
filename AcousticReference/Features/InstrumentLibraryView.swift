@@ -163,8 +163,7 @@ struct InstrumentLibraryView: View {
                     .padding(.vertical, 16)
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 10),
-                              GridItem(.flexible(), spacing: 10)],
+                    columns: [GridItem(.adaptive(minimum: visibleInstruments.contains(where: { $0.isCustom }) ? 260 : 155), spacing: 10)],
                     spacing: 10
                 ) {
                     ForEach(visibleInstruments) { inst in
@@ -203,7 +202,7 @@ struct InstrumentLibraryView: View {
             showingForm = true
         } label: {
             Text(L10n.t("＋ 新增自订乐器"))
-                .font(.system(size: 14.5, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(theme.accent)
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)
@@ -241,12 +240,16 @@ private struct InstrumentCard: View {
                     Text(L10n.localizedName(instrument.name))
                         .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.84)
                     Spacer(minLength: 2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture { onSelect() }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { onSelect() }
                 if instrument.isCustom {
                     Button { onEdit() } label: {
                         Image(systemName: "pencil")

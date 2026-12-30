@@ -103,19 +103,6 @@ struct ContentView: View {
 
     private var mode: AppMode { store.appMode }
 
-    /// 浮動膠囊底距（五維審計 F8）：compact 級（availH
-    /// <660）70、常規 76；availH 以主窗口實測（螢幕高 −
-    /// 安全區上下 − 頂欄 92）。
-    private var capsuleBottomPadding: CGFloat {
-        let scene = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }.first
-        let bounds = scene?.screen.bounds ?? .zero
-        let insets = scene?.windows.first { $0.isKeyWindow }?
-            .safeAreaInsets ?? .zero
-        let availH = bounds.height - insets.top - insets.bottom - 92
-        return availH < 660 ? 70 : 76
-    }
-
     var body: some View {
         let theme = store.resolvedTheme(system: colorScheme)
         // 【CI 修復・run #56 嘗試 6】型別檢查超時：body 原為
@@ -172,19 +159,10 @@ struct ContentView: View {
                 glowModel.handle(event)
             }
         }
-        .overlay(alignment: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if mode == .tuner && metronomeViewModel.capsuleVisible {
                 capsule(theme: theme)
-                    // 【返修批7・E7】底距 18→76：舊值下膠囊
-                    // 與調音頁麥克風主鈕中央 144×36 區域重疊、
-                    // 該區點按被膠囊奪走；抬高至主鈕上方後
-                    // 兩者命中區完全分離（膠囊僅在調音頁
-                    // 出現，此分支即調音頁專屬）。
-                    // 【五維審計 F8】compact 級（availH<660，
-                    // SE/mini/X）底距改 70：76 下膠囊頂緣壓
-                    // 數據卡底緣 ≈2.5pt；70 時膠囊帶 70–104、
-                    // 距卡底 3.5、距麥克風鈕頂 16.5，兩側皆清。
-                    .padding(.bottom, capsuleBottomPadding)
+                    .padding(.bottom, 6)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -438,8 +416,8 @@ struct ContentView: View {
                     .frame(width: 34, height: 34)
                     .overlay {
                         Text("L")
-                            .font(.system(size: 19, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
+                            .font(.system(size: 23, weight: .semibold, design: .serif))
+                            .foregroundStyle(theme.onAccent)
                     }
                     // 開機動畫的飛行落點：量取全局矩形；動畫
                     // 期間真標記隱藏，落地／淡出時恢復（母本
@@ -457,13 +435,13 @@ struct ContentView: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text("LAURENT")
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .font(.system(size: 17, weight: .semibold, design: .serif))
                         .tracking(2.5)
                         .foregroundStyle(theme.textPrimary)
                         .fixedSize()
-                    Text("STUDIO EDITION")
+                    Text("ACOUSTIC REFERENCE")
                         .font(.system(size: 8.5, weight: .medium, design: .rounded))
-                        .tracking(3)
+                        .tracking(1.15)
                         .foregroundStyle(theme.textMuted)
                         .fixedSize()
                 }
@@ -501,7 +479,7 @@ struct ContentView: View {
                         // 不再自帶震動防雙響。
                     }),
                 theme: theme, glassOpacity: store.glassOpacity,
-                fontSize: 13, height: 32)
+                fontSize: 14, height: 36)
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
@@ -515,9 +493,9 @@ struct ContentView: View {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
                 .lineLimit(1)
-                .fixedSize()
+                .minimumScaleFactor(0.72)
                 .foregroundStyle(theme.textSecondary)
-                .frame(height: 32)
+                .frame(minWidth: 44, minHeight: 36)
                 .contentShape(Rectangle())
                 // 【返修批7・E13】命中區 32→40 高：上下各
                 // 加 4pt 透明 padding（視覺尺寸不變；頂欄
