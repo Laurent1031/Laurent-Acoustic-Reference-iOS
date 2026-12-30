@@ -52,7 +52,7 @@ struct MetronomeView: View {
             let groupHeight: CGFloat = viewModel.settings.groupingAvailable ? 62 : 0
             let fixed: CGFloat = (compact ? 464 : 530) + groupHeight + (showEditor ? 46 : 0)
             let stageHeight = max(148, geo.size.height - fixed)
-            let dialSize = min(248, stageHeight - 8, contentWidth * 0.62)
+            let dialSize = max(1, min(248, stageHeight - 8, contentWidth * 0.62))
             VStack(spacing: 8) {
                 ScrollView {
                     VStack(spacing: compact ? 6 : 9) {
@@ -313,12 +313,14 @@ struct MetronomeView: View {
                         .scaleEffect(1 + sb * p)
                     Text("\(pillar + 1)")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(lvl == 3 ? .white : theme.textSecondary)
+                        .foregroundStyle(lvl == 3 ? theme.onAccent : theme.textSecondary)
                 }
                 .frame(height: compact ? 40 : 46)
                 Text(L10n.t(MetronomeSettings.levelLabels[lvl]))
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(theme.textMuted)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .foregroundStyle(theme.textSecondary)
             }
         }
 
@@ -1145,7 +1147,7 @@ struct MetronomeView: View {
                 if viewModel.isPlaying && viewModel.rampState.active {
                     GeometryReader { g in
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color.white.opacity(0.22))
+                            .fill(theme.onAccent.opacity(0.12))
                             .frame(width: g.size.width * viewModel.rampState.progress)
                     }
                 }

@@ -752,7 +752,7 @@ struct SystemSettingsView: View {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 17))
                                 .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, theme.accent)
+                                .foregroundStyle(theme.onAccent, theme.accent)
                                 .offset(x: 5, y: 5)
                         }
                     }

@@ -223,7 +223,7 @@ struct ImmersiveTunerView: View {
                     .foregroundStyle(.white.opacity(0.75))
             }
 
-            Text(render.centsDisplayText)
+            Text(render.hasNote && !viewModel.noSignal ? render.centsDisplayText : "— ¢")
                 .font(.system(size: 30, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(render.isInTune ? theme.okText : .white)
@@ -231,7 +231,7 @@ struct ImmersiveTunerView: View {
             // 【全邏輯複查・低／S-1】無訊號時沉浸頁頻率行
             // 同步顯示「—」（主頁數據卡同式），不留 0.0 Hz
             // 假讀數；提示行併入下方單槽（見該處註）。
-            Text(viewModel.noSignal ? "—" : render.frequencyText)
+            Text(viewModel.noSignal || !render.hasNote ? "—" : render.frequencyText)
                 .font(.system(size: 16, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(.white.opacity(0.65))

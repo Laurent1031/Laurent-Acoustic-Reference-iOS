@@ -436,6 +436,15 @@ final class TunerViewModel: ObservableObject {
         // 退會把兩者一併跳過，故掛在早退判斷之前（每幀僅數
         // 次比較，成本可忽略）。
         serviceTunerActivityClock(now: now)
+        if !reading.hasPitch && render.hasNote && now - lastPitchAt > 1.5 {
+            render.hasNote = false
+            render.noteText = "—"
+            render.octaveText = ""
+            render.solfegeText = "本调 --"
+            render.writtenText = "—"
+            render.concertText = "—"
+            render.frequencyText = "—"
+        }
         if quiescent, lastWasQuiescent {
             return
         }

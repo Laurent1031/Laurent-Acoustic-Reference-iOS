@@ -37,6 +37,7 @@ final class EngineCore: @unchecked Sendable {
     private var head = 0
     private var filled = 0
     private var sinceAnalysis = 0
+    private var firstWindow = true
     private var analysisPending = false
 
     private let detector = PitchDetector()
@@ -109,6 +110,7 @@ final class EngineCore: @unchecked Sendable {
         head = 0
         filled = 0
         sinceAnalysis = 0
+        firstWindow = true
         lock.unlock()
     }
 
@@ -236,7 +238,9 @@ final class EngineCore: @unchecked Sendable {
         // 跨度，頻閃相位差分的時間基準才準（檢測本身不受影響，
         // 觸發條件恆成立、下一個 buffer 立即重試取窗）。
         guard !analysisPending else { return nil }
-        let hop = sinceAnalysis
+        // A zero span tells the tracker to re-anchor even for a same-rate restart.
+        let hop = firstWindow ? 0 : sinceAnalysis
+        firstWindow = false
         sinceAnalysis = 0
         analysisPending = true
 

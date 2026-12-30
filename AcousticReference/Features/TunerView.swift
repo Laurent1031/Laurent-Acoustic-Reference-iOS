@@ -495,7 +495,7 @@ struct TunerView: View {
                 Text("−")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(theme.textPrimary)
-                    .frame(width: 30, height: 32)
+                    .frame(width: 36, height: 34)
             })
             Button {
                 let presets = TunerSettings.a4Presets
@@ -517,38 +517,14 @@ struct TunerView: View {
                 Text("+")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(theme.textPrimary)
-                    .frame(width: 30, height: 32)
+                    .frame(width: 36, height: 34)
             })
         }
         .padding(.horizontal, 4)
         .glassBackground(in: Capsule(), theme: theme, glassOpacity: store.glassOpacity)
     }
 
-    /// 收藏圓點指示（母本 #25 renderFavDots，行 6883）：收藏 ≥2
-    /// 才顯示，一收藏一圓點，active 跟隨目前樂器（不在收藏中
-    /// 則無 active；1 個收藏顯示 0 圓點）。
-    @ViewBuilder
-    private func favoritesDots(theme: TunerTheme) -> some View {
-        // 【專屬規範 §A.3】恆佔 8pt：收藏 <2 時渲染空位，
-        // 幾何恆定（預算不再隨收藏數變動）。
-        Group {
-            if store.favoriteInstrumentIds.count >= 2 {
-                HStack(spacing: 5) {
-                    ForEach(store.favoriteInstrumentIds, id: \.self) { id in
-                        Circle()
-                            .fill(id == store.selectedInstrumentId
-                                  ? theme.accent : theme.textMuted.opacity(0.45))
-                            .frame(width: 6, height: 6)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .frame(height: 8)
-    }
-
-    // MARK: - 狀態提示（固定高度，防重排）
-
+    // Show an actionable message only when input needs attention.
     private func statusHint(theme: TunerTheme) -> some View {
         // 【五維審計 F1／專屬規範 §A.7】訊息單槽輪替：
         // 權限被拒 ＞ 引擎錯誤 ＞ Drone 錯誤 ＞ 操作提示，
@@ -1354,11 +1330,11 @@ struct PitchTraceView: View {
             HStack {
                 Spacer()
                 Text(badgeText)
-                    .font(.system(size: 8.5, weight: .bold))
-                    .foregroundStyle(frozen ? .white : theme.textMuted)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(frozen ? theme.onAccent : theme.textSecondary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
-                    .background(frozen ? theme.accent.opacity(0.78)
+                    .background(frozen ? theme.accent
                                        : (theme.isDark
                                           ? Color.white.opacity(0.06)
                                           // 【五維審計・設計項11】淺色

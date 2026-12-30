@@ -100,11 +100,7 @@ struct GaugeView: View {
     private static let hubPath = Path(
         ellipseIn: CGRect(x: cx - 5, y: cy - 5, width: 10, height: 10))
 
-    /// 容差帶弧 Path 單槽快取：tol 只在設定變更時變、逐
-    /// 幀恆定，舊版逐幀以 arcPath 重算（步進 0.5¢、tol 越
-    /// 大點數越多）。僅主線程繪製語境存取（Canvas 閉包），
-    /// 故以 nonisolated(unsafe) 單槽保存最近一組（tol, Path）；
-    /// 鍵不合即重建，與逐幀重算結果逐字相同。
+    // No mutable global state between concurrent Canvas renders.
     private static func bandPath(tol: Double) -> Path {
         arcPath(c0: -tol, c1: tol, radius: r - 1)
     }

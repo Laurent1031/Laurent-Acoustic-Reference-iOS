@@ -2,7 +2,7 @@ name: Build unsigned IPA
 
 on:
   push:
-    branches: [main, studio-104]
+    branches: [main]
   workflow_dispatch:
 
 jobs:

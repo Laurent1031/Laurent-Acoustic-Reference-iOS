@@ -301,9 +301,7 @@ struct ContentView: View {
         .onChange(of: store.language) { _, newLanguage in
             L10n.setLanguage(newLanguage)
         }
-        // 自動開啟麥克風（母本 autoMicOnEnter）：切換到調音
-        // 模式時啟動（啟動落在調音由 onAppear 處理；調音頁
-        // 點按任意處由 TunerView 的手勢處理）。
+        // Auto-start only on entry. A tap on another control must never undo a manual stop.
         .onChange(of: store.appMode) { _, newMode in
             // 【五維審計 F-1 雙保險】.dual 恆收斂（源頭已在
             // BackupImporter 映射層處理，此處防其他路徑直
