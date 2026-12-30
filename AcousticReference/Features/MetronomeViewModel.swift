@@ -158,7 +158,7 @@ final class MetronomeViewModel: ObservableObject {
                 format: L10n.t("第 %d 小节 · 第 %d/%d 拍"),
                 displayBar, displayBeat + 1, displayBeatsInBar) + suffix
         }
-        return L10n.t("点击拍柱切换：强拍 / 次强 / 弱拍 / 静音")
+        return L10n.t("轻点圆点切换重音或静音")
     }
 
     // MARK: - 內部

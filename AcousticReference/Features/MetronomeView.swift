@@ -1154,7 +1154,7 @@ struct MetronomeView: View {
                 HStack(spacing: 10) {
                     Image(systemName: viewModel.isPlaying ? "stop.fill" : "play.fill")
                         .accessibilityHidden(true)
-                    Text(viewModel.isPlaying ? L10n.t("停止节拍器 · STOP") : L10n.t("启动节拍器 · START"))
+                    Text(viewModel.isPlaying ? L10n.t("停止节拍器") : L10n.t("启动节拍器"))
                         .lineLimit(1)
                         .minimumScaleFactor(0.72)
                 }

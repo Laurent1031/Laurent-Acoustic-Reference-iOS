@@ -152,9 +152,6 @@ struct TunerView: View {
             viewModel.setPageVisible(store.appMode != .metronome)
             clearFavDragState()
         }
-        // 自動開啟麥克風（母本調音頁 pointerdown → ensureMicOn）：
-        // autoMicOnEnter 開時點按頁面任意處即啟動；simultaneous
-        // 不攔截任何既有手勢與按鈕，關時不觸發（母本預設關）。
         .onDisappear {
             viewModel.viewDidDisappear()
             // 手勢狀態兜底重置（審計修復）：收藏拖曳與目標列
@@ -1116,6 +1113,11 @@ struct TunerNoteRow: View {
                         .foregroundStyle(theme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity)
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+
             if store.tunerSettings.temperament == .just {
                 Button {
                     HapticsEngine.shared.tap(milliseconds: 6)
@@ -1135,38 +1137,33 @@ struct TunerNoteRow: View {
                 }
                 .buttonStyle(GlassPressButtonStyle())
             }
-        }
-        .frame(maxWidth: .infinity)
-        .lineLimit(1)
-        .minimumScaleFactor(0.65)
-
-        if store.tunerSettings.temperament == .just && justStripExpanded {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(0..<12, id: \.self) { pc in
-                        let active = pc == store.tunerSettings.justTonicPc
-                        Button {
-                            viewModel.setJustTonic(pc)
-                            justStripExpanded = false
-                        } label: {
-                            Text(PitchMath.noteNames[pc])
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(theme.textPrimary)
-                                .padding(.horizontal, 10)
-                                .frame(height: 28)
-                                .background {
-                                    GlassChipBackground(selected: active, theme: theme,
-                                                        glassOpacity: store.glassOpacity)
-                                }
+            if store.tunerSettings.temperament == .just && justStripExpanded {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(0..<12, id: \.self) { pc in
+                            let active = pc == store.tunerSettings.justTonicPc
+                            Button {
+                                viewModel.setJustTonic(pc)
+                                justStripExpanded = false
+                            } label: {
+                                Text(PitchMath.noteNames[pc])
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(theme.textPrimary)
+                                    .padding(.horizontal, 10)
+                                    .frame(height: 28)
+                                    .background {
+                                        GlassChipBackground(selected: active, theme: theme,
+                                                            glassOpacity: store.glassOpacity)
+                                    }
+                            }
+                            .buttonStyle(GlassPressButtonStyle())
                         }
-                        .buttonStyle(GlassPressButtonStyle())
                     }
+                    .padding(.vertical, 1)
                 }
-                .padding(.vertical, 1)
+                .frame(height: 30)
             }
-            .frame(height: 30)
         }
-    }
     }
 
     private var noteColor: Color {
@@ -1317,17 +1314,12 @@ struct PitchTraceView: View {
                     }
                 }
             }
-            // 【返修批7 A1】字典鍵為全串『音高轨迹 · PITCH TRACE』，
-            // 舊寫法查裸詞再手拼後綴永遠落空（zh-TW 亦顯示簡體）。
-            Text(L10n.t("音高轨迹 · PITCH TRACE"))
-                .font(.system(size: 8.5, weight: .bold))
-                // 【五維審計・排版項16】CJK 段不施字距。
-                .tracking(L10n.isCJK ? 0 : 0.7)
-                .foregroundStyle(theme.textMuted)
-                .padding(.top, 5)
-                .padding(.leading, 9)
-            HStack {
-                Spacer()
+            HStack(spacing: 6) {
+                Text(L10n.t("音高轨迹 · PITCH TRACE"))
+                    .font(.system(size: 9, weight: .bold))
+                    .tracking(L10n.isCJK ? 0 : 0.7)
+                    .foregroundStyle(theme.textMuted)
+                Spacer(minLength: 0)
                 Text(badgeText)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(frozen ? theme.onAccent : theme.textSecondary)
@@ -1341,9 +1333,11 @@ struct PitchTraceView: View {
                                           // 可見）：改黑 0.05。
                                           : Color.black.opacity(0.05)),
                                 in: Capsule())
-                    .padding(.top, 4)
-                    .padding(.trailing, 8)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 9)
+            .padding(.top, 4)
         }
         .background {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
