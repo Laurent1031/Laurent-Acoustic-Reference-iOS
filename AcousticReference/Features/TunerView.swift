@@ -78,7 +78,7 @@ struct TunerView: View {
             VStack(spacing: 8) {
                 ScrollView(.vertical) {
                     VStack(spacing: spacing) {
-                        headerRow(theme: theme)
+                        headerRow(theme: theme, narrow: geo.size.width < 365)
                         if !performance {
                             favoritesRow(theme: theme, compact: compact)
                         }
@@ -176,10 +176,9 @@ struct TunerView: View {
 
     // MARK: - Row 1：樂器觸發鈕＋記譜/實音分段（母本行 5231）
 
-    private func headerRow(theme: TunerTheme) -> some View {
-        // 【裝機返修】撤 GlassEffectContainer 包裹（合成通道
-        // 疑似造成樂器卡重影，見 TunerTheme.GlassSurface 註解）。
-        HStack(spacing: 8) {
+    private func headerRow(theme: TunerTheme, narrow: Bool) -> some View {
+        let layout = narrow ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             // 【返修批3】卡身改 HStack＋onTapGesture（原為
             // Button 包整卡）：卡內嵌收藏星 Button——Button
             // 內不能再嵌 Button。【審計修復】批 3 註解稱星鈕
@@ -231,7 +230,7 @@ struct TunerView: View {
             .frame(height: 44)
             .glassBackground(in: RoundedRectangle(cornerRadius: 14, style: .continuous), theme: theme, glassOpacity: store.glassOpacity)
 
-            pitchModeSegment(theme: theme)
+            pitchModeSegment(theme: theme, narrow: narrow)
         }
     }
 
@@ -241,7 +240,7 @@ struct TunerView: View {
     /// Switch（見 TunerTheme）：本處是批11 唯二可正常切
     /// 換的原生 Picker 之一，Laurent 定版全體向本處看齊
     /// （按鈕式切換＋選中變色／變底）。
-    private func pitchModeSegment(theme: TunerTheme) -> some View {
+    private func pitchModeSegment(theme: TunerTheme, narrow: Bool) -> some View {
         SegmentedSwitch(
             options: [
                 (option: PitchMode.written, title: L10n.t("记谱"), symbol: nil),
@@ -252,7 +251,7 @@ struct TunerView: View {
                 set: { store.pitchMode = $0 }),
             theme: theme, glassOpacity: store.glassOpacity,
             fontSize: 13, height: 36)
-            .frame(width: 128)
+            .frame(width: narrow ? nil : 128)
     }
 
     // MARK: - 主顯示模式切換（頻閃主模式段新增）

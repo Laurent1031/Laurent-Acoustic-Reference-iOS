@@ -387,7 +387,7 @@ struct MetronomeView: View {
                 Canvas { context, bounds in
                     let r = bounds.width / 2
                     for index in 0..<60 {
-                        let a = Double(index) * Double.pi / 30
+                        let a = CGFloat(index) * CGFloat.pi / 30
                         let major = index % 5 == 0
                         let d = r - (major ? 15 : 10)
                         var tick = Path()
