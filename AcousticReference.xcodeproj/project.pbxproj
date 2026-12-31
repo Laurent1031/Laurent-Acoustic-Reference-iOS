@@ -14,6 +14,7 @@
 		A10000000000000000000005 /* InstrumentRange.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* InstrumentRange.swift */; };
 		A10000000000000000000006 /* TunerSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* TunerSettings.swift */; };
 		A10000000000000000000007 /* PitchDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* PitchDetector.swift */; };
+		A11000000000000000000F01 /* PitchInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11000000000000000000F01 /* PitchInput.swift */; };
 		A10000000000000000000008 /* PitchSmoother.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* PitchSmoother.swift */; };
 		A1000000000000000000000A /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000C /* AudioEngine.swift */; };
 		A1000000000000000000000C /* TunerTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000E /* TunerTheme.swift */; };
@@ -69,6 +70,7 @@
 		B10000000000000000000007 /* InstrumentRange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstrumentRange.swift; sourceTree = "<group>"; };
 		B10000000000000000000008 /* TunerSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerSettings.swift; sourceTree = "<group>"; };
 		B10000000000000000000009 /* PitchDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchDetector.swift; sourceTree = "<group>"; };
+		B11000000000000000000F01 /* PitchInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchInput.swift; sourceTree = "<group>"; };
 		B1000000000000000000000A /* PitchSmoother.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchSmoother.swift; sourceTree = "<group>"; };
 		B1000000000000000000000C /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
 		B1000000000000000000000E /* TunerTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerTheme.swift; sourceTree = "<group>"; };
@@ -195,6 +197,7 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000009 /* PitchDetector.swift */,
+				B11000000000000000000F01 /* PitchInput.swift */,
 				B1000000000000000000000A /* PitchSmoother.swift */,
 				B1000000000000000000000C /* AudioEngine.swift */,
 				B10000000000000000000012 /* ClickSynth.swift */,
@@ -408,6 +411,7 @@
 				A10000000000000000000005 /* InstrumentRange.swift in Sources */,
 				A10000000000000000000006 /* TunerSettings.swift in Sources */,
 				A10000000000000000000007 /* PitchDetector.swift in Sources */,
+				A11000000000000000000F01 /* PitchInput.swift in Sources */,
 				A10000000000000000000008 /* PitchSmoother.swift in Sources */,
 				A1000000000000000000000A /* AudioEngine.swift in Sources */,
 				A1000000000000000000000C /* TunerTheme.swift in Sources */,
@@ -519,7 +523,7 @@
 				CODE_SIGN_ENTITLEMENTS = AcousticReference/AcousticReference.entitlements;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AcousticReference/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
@@ -544,7 +548,7 @@
 				CODE_SIGN_ENTITLEMENTS = AcousticReference/AcousticReference.entitlements;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AcousticReference/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
@@ -565,7 +569,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = AcousticWidgets/AcousticWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AcousticWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
@@ -588,7 +592,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = AcousticWidgets/AcousticWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AcousticWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;

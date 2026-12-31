@@ -70,7 +70,10 @@ final class HapticsEngine: @unchecked Sendable {
             guard let self else { return }
             self.ensureEngine()
             if let engine = self.engine {
-                try? engine.start()
+                do { try engine.start() } catch {
+                    self.engineStopped = true
+                    return
+                }
                 self.engineStopped = false
                 let drift = abs(engine.currentTime
                                 - ProcessInfo.processInfo.systemUptime)
@@ -174,20 +177,30 @@ final class HapticsEngine: @unchecked Sendable {
         }
         do {
             let created = try CHHapticEngine()
+            let identity = ObjectIdentifier(created)
             created.stoppedHandler = { [weak self] _ in
-                // 【返修批10】只標記不停機（見 engineStopped
-                // 註）：引擎與池保留待重啟，前後台手感一致。
-                self?.queue.async { self?.engineStopped = true }
+                self?.queue.async { [weak self] in
+                    guard let self, let engine = self.engine, ObjectIdentifier(engine) == identity else { return }
+                    self.engineStopped = true
+                }
             }
             created.resetHandler = { [weak self] in
                 self?.queue.async { [weak self] in
-                    guard let self, let eng = self.engine else { return }
-                    try? eng.start()
+                    guard let self, let engine = self.engine, ObjectIdentifier(engine) == identity else { return }
+                    // A media services reset invalidates all cached Core Haptics players.
+                    self.players.removeAll()
+                    self.poolCursor.removeAll()
+                    self.engineStopped = true
+                    self.absoluteSchedulingOK = false
+                    do { try engine.start() } catch { return }
                     self.engineStopped = false
+                    self.absoluteSchedulingOK = abs(engine.currentTime - ProcessInfo.processInfo.systemUptime) <= 0.25
+                    self.primePlayers(engine: engine)
                 }
             }
             try created.start()
             engine = created
+            engineStopped = false
             let drift = abs(created.currentTime - ProcessInfo.processInfo.systemUptime)
             absoluteSchedulingOK = drift <= 0.25
         } catch {

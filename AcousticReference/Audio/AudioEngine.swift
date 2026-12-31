@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import os
 
 /// 音訊會話診斷值（規格書 §3.1：IO buffer 壓低並實測延遲）。
 /// 這裡是系統回報的採集側延遲組成；真正的端到端實測在階段 7 驗收做。
@@ -53,29 +52,8 @@ final class EngineCore: @unchecked Sendable {
     private let analysisQueue = DispatchQueue(
         label: "com.laurent.acousticreference.pitch-analysis", qos: .userInteractive)
 
-    // 格式轉換器只在 tap 線程存取。
-    private var converter: AVAudioConverter?
-    /// 【返修批17・#11】轉換兜底的輸出緩衝（成員復用）：
-    /// 舊版每 buffer 新建 AVAudioPCMBuffer，非 Float 輸入
-    /// 設備（藍牙 HFP 等）的熱路徑逐幀分配。改按已見最
-    /// 大幀長預分配、容量不足才重建（比照 converter 本
-    /// 體的成員復用先例）；與 converter 同紀律，只在 tap
-    /// 線程存取，convert 每次呼叫自行回寫 frameLength，
-    /// 復用不影響結果。converter 重建（輸入格式變更）時
-    /// 一併棄置，避免格式／容量假設跨格式殘留。
-    private var convertOutputBuffer: AVAudioPCMBuffer?
-
-    // 【返修批7・F8】tap 線程 scratch 復用（輕版，只動兩處
-    // 明顯安全的逐 buffer／逐窗拷貝）：
-    // - extractScratch：extractSamples 快路徑的通道拷貝；
-    //   與 converter 同紀律（只在 tap 線程存取），回傳值由
-    //   handleTapBuffer 同步餵 ingest 抄入 ring、不保留，
-    //   下一 buffer 覆寫無礙。
-    // - windowScratch：ingest 的分析窗快照；ingest 全程持
-    //   lock，且 analysisPending 閘門保證同一時刻至多一個
-    //   窗在分析佇列在途，覆寫不與讀取重疊（縱有 COW 拷貝
-    //   亦僅是退回分配、正確性不變）。
-    private var extractScratch: [Float] = []
+    private var pitchInput = PitchInput()
+    // Accessed under lock. Only one analysis window can be in flight.
     private var windowScratch: [Float] = []
 
     init(settings: TunerSettings, range: InstrumentRange) {
@@ -117,79 +95,11 @@ final class EngineCore: @unchecked Sendable {
     // MARK: - Tap 入口（音訊線程）
 
     func handleTapBuffer(_ buffer: AVAudioPCMBuffer) {
-        guard let samples = extractSamples(from: buffer) else { return }
+        guard let samples = pitchInput.read(buffer) else { return }
         guard let (window, hop) = ingest(samples) else { return }
         analysisQueue.async { [self] in
             analyze(window: window, hopSamples: hop)
         }
-    }
-
-    private func extractSamples(from buffer: AVAudioPCMBuffer) -> [Float]? {
-        if let channelData = buffer.floatChannelData {
-            let count = Int(buffer.frameLength)
-            guard count > 0 else { return nil }
-            // 【F8】拷貝走 tap 線程 scratch（尺寸不符才重建）。
-            if extractScratch.count != count {
-                extractScratch = [Float](repeating: 0, count: count)
-            }
-            extractScratch.withUnsafeMutableBufferPointer { dst in
-                dst.baseAddress!.update(from: channelData[0], count: count)
-            }
-            return extractScratch
-        }
-        // 非 Float32 輸入格式（如藍牙 HFP 的 Int16）→ 轉換兜底。
-        guard let target = AVAudioFormat(
-            commonFormat: .pcmFormatFloat32,
-            sampleRate: buffer.format.sampleRate,
-            channels: 1,
-            interleaved: false
-        ) else { return nil }
-        if converter == nil || converter!.inputFormat != buffer.format {
-            converter = AVAudioConverter(from: buffer.format, to: target)
-            convertOutputBuffer = nil
-        }
-        guard let converter else { return nil }
-        // 【返修批17・#11】輸出緩衝成員復用（見宣告處註解）。
-        let neededCapacity = buffer.frameLength + 1024
-        if convertOutputBuffer == nil
-            || convertOutputBuffer!.frameCapacity < neededCapacity {
-            convertOutputBuffer = AVAudioPCMBuffer(
-                pcmFormat: target, frameCapacity: neededCapacity)
-        }
-        guard let out = convertOutputBuffer else { return nil }
-        var error: NSError?
-        // 輸入回調是 @Sendable 閉包，捕獲並修改 var 會觸發並發警告；
-        // 改以 Sendable 的 OSAllocatedUnfairLock<Bool> 承載一次性旗標。
-        // 回調由 convert 同步串行呼叫，旗標語義與原 var 完全相同。
-        let consumed = OSAllocatedUnfairLock(initialState: false)
-        let status = converter.convert(to: out, error: &error) { _, outStatus in
-            let isFirstCall = consumed.withLock { flag -> Bool in
-                let wasConsumed = flag
-                flag = true
-                return !wasConsumed
-            }
-            guard isFirstCall else {
-                outStatus.pointee = .noDataNow
-                return nil
-            }
-            outStatus.pointee = .haveData
-            return buffer
-        }
-        guard status != .error, let channelData = out.floatChannelData else { return nil }
-        let count = Int(out.frameLength)
-        guard count > 0 else { return nil }
-        // 【返修批18・A1】尾段拷貝改走 extractScratch 復用：
-        // 舊版每 buffer 新建 Array（非 Float 設備的逐 buffer
-        // 分配）。與主路徑共用同一 scratch——同一 buffer 只
-        // 走一條路徑、tap 線程單線程，且 handleTapBuffer 同
-        // 步消費不保留（批7・F8 論證同），尺寸不符才重建。
-        if extractScratch.count != count {
-            extractScratch = [Float](repeating: 0, count: count)
-        }
-        extractScratch.withUnsafeMutableBufferPointer { dst in
-            dst.baseAddress!.update(from: channelData[0], count: count)
-        }
-        return extractScratch
     }
 
     /// 寫入 ring；達分析條件時回傳最新 win 個樣本的快照與本窗
@@ -244,8 +154,6 @@ final class EngineCore: @unchecked Sendable {
         sinceAnalysis = 0
         analysisPending = true
 
-        // 【F8】窗快照走 scratch（尺寸不符才重建；安全性
-        // 論證見 extractScratch 宣告處註解）。
         if windowScratch.count != win {
             windowScratch = [Float](repeating: 0, count: win)
         }

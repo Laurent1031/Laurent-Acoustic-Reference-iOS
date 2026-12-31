@@ -13,7 +13,7 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
-      - name: Build for the installed simulator only
+      - name: Choose iPhone simulator
         run: |
           set -euo pipefail
           xcodebuild -version
@@ -28,19 +28,23 @@ jobs:
           print(f"{name}, iOS {version}")
           with open(os.environ["GITHUB_ENV"], "a") as f:
               f.write(f"SIM={udid}\n")
-          subprocess.check_call(["xcrun","simctl","boot",udid])
           PY
+      - name: Build for the host architecture
+        run: |
+          set -euo pipefail
           # Only the Simulator build targets 26 for runner compatibility. The IPA still requires iOS 27.
-          xcodebuild -quiet build -scheme AcousticReference -project AcousticReference.xcodeproj \
-            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath simulator-build IPHONEOS_DEPLOYMENT_TARGET=26.0 CODE_SIGNING_ALLOWED=NO
+          xcodebuild build -jobs 2 -scheme AcousticReference -project AcousticReference.xcodeproj \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath simulator-build IPHONEOS_DEPLOYMENT_TARGET=26.0 CODE_SIGNING_ALLOWED=NO \
+            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES
+      - name: Boot simulator after compilation
+        run: xcrun simctl bootstatus "$SIM" -b
       - name: Exercise both pages with microphone access denied
         run: |
           set -euo pipefail
           mkdir -p layouts
           app=com.laurent.acousticreference
-          xcrun simctl bootstatus "$SIM" -b
-          xcrun simctl install "$SIM" simulator-build/Build/Products/Release-iphonesimulator/AcousticReference.app
+          xcrun simctl install "$SIM" simulator-build/Build/Products/Debug-iphonesimulator/AcousticReference.app
           xcrun simctl privacy "$SIM" revoke microphone "$app"
           xcrun simctl ui "$SIM" appearance dark
           xcrun simctl launch "$SIM" "$app"

@@ -891,13 +891,14 @@ private struct GlowTouchTracker: UIViewRepresentable {
         coordinator.detach()
     }
 
+    @MainActor
     final class Coordinator {
         var onUpdate: (GlowTouchEvent) -> Void = { _ in }
         private var recognizer: GlowTouchRecognizer?
         private weak var window: UIWindow?
 
         func attach(window: UIWindow?) {
-            guard let window else { return }
+            guard let window else { detach(); return }
             if recognizer != nil {
                 if self.window === window { return }
                 detach()

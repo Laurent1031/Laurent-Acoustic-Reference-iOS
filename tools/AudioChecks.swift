@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 @main
@@ -7,7 +8,42 @@ enum AudioChecks {
         return (0..<count).map { Float(0.7 * sin(Double(start + $0) * step)) }
     }
 
+    static func checkInput() {
+        var reader = PitchInput()
+        let formats: [AVAudioCommonFormat] = [.pcmFormatFloat32, .pcmFormatFloat64,
+                                              .pcmFormatInt16, .pcmFormatInt32]
+        for format in formats {
+            for interleaved in [false, true] {
+                let layout = AVAudioFormat(commonFormat: format, sampleRate: 48000,
+                                           channels: 2, interleaved: interleaved)!
+                let pcm = AVAudioPCMBuffer(pcmFormat: layout, frameCapacity: 8)!
+                precondition(reader.read(pcm) == nil)
+                pcm.frameLength = 8
+                let channels = UnsafeMutableAudioBufferListPointer(pcm.mutableAudioBufferList)
+                for channel in 0..<2 {
+                    let bytes = channels[interleaved ? 0 : channel].mData!
+                    for sample in 0..<8 {
+                        let i = interleaved ? sample * 2 + channel : sample
+                        let x = channel == 0 ? (sample % 2 == 0 ? 0.25 : -0.5) : 0.75
+                        switch format {
+                        case .pcmFormatFloat32: bytes.assumingMemoryBound(to: Float.self)[i] = Float(x)
+                        case .pcmFormatFloat64: bytes.assumingMemoryBound(to: Double.self)[i] = x
+                        case .pcmFormatInt16: bytes.assumingMemoryBound(to: Int16.self)[i] = Int16(x * 32768)
+                        case .pcmFormatInt32: bytes.assumingMemoryBound(to: Int32.self)[i] = Int32(x * 2147483648)
+                        default: preconditionFailure()
+                        }
+                    }
+                }
+                precondition(reader.read(pcm) == [0.25, -0.5, 0.25, -0.5, 0.25, -0.5, 0.25, -0.5])
+                pcm.frameLength = 2
+                precondition(reader.read(pcm) == [0.25, -0.5])
+            }
+        }
+        print("All 8 PCM channel layouts passed")
+    }
+
     static func main() {
+        checkInput()
         var hold = PitchHold()
         for n in 0...12 {
             precondition(!hold.update(target: 69, inTune: true, at: Double(n) / 20))
