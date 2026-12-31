@@ -66,19 +66,26 @@ struct TunerView: View {
 
         GeometryReader { geo in
             let availH = geo.size.height
-            let compact = availH < 660
-            let spacing: CGFloat = compact ? 5 : 8
-            let traceHeight: CGFloat = compact ? 38 : 56
+            // Preserve the full 44pt reference controls before giving surplus height to the trace.
+            // Geometry excludes the top bar and safe areas, so a 6.3-inch phone has ~685pt here.
+            let compact = availH < 704
+            let room = min(1, max(0, (availH - 672) / 90))
+            let spacing: CGFloat = 4 + 4 * room
+            let traceHeight: CGFloat = 40 + 16 * room
             let noteSize: CGFloat = min(performance ? 70 : 56, max(40, availH * 0.075))
             let extra: CGFloat = justStripExpanded && store.tunerSettings.temperament == .just ? 40 : 0
-            let controls: CGFloat = performance ? 0 : (compact ? 144 : 158)
-            let chrome: CGFloat = controls + noteSize * 1.2 + traceHeight + (compact ? 254 : 284) + extra
-            let gaugeHeight = max(148, min((geo.size.width - 32) * 190 / 320, availH - chrome))
+            let narrow = geo.size.width < 365
+            let controls: CGFloat = performance ? 0 : (compact ? 120 : 122)
+            let gaps = (performance ? 7 : 10) * spacing
+            // Header, mode switch, status line, metrics, mic dock, vertical padding and safe margin.
+            let fixed: CGFloat = 44 + 38 + 20 + 72 + 66 + 8 + 12
+            let chrome = fixed + controls + gaps + noteSize * 1.25 + traceHeight + extra + (narrow ? 42 : 0)
+            let gaugeHeight = max(128, min((geo.size.width - 32) * 190 / 320, availH - chrome))
 
             VStack(spacing: 8) {
                 ScrollView(.vertical) {
                     VStack(spacing: spacing) {
-                        headerRow(theme: theme, narrow: geo.size.width < 365)
+                        headerRow(theme: theme, narrow: narrow)
                         if !performance {
                             favoritesRow(theme: theme, compact: compact)
                         }
