@@ -51,7 +51,7 @@ struct MetronomeView: View {
             let contentWidth = max(0, geo.size.width - 32)
             let compact = geo.size.height < 660
             let groupHeight: CGFloat = viewModel.settings.groupingAvailable ? 62 : 0
-            let fixed: CGFloat = (compact ? 464 : 530) + groupHeight + (showEditor ? 46 : 0)
+            let fixed: CGFloat = (compact ? 468 : 534) + groupHeight + (showEditor ? 46 : 0)
             let stageHeight = max(148, geo.size.height - fixed)
             let dialSize = max(1, min(248, stageHeight - 8, contentWidth * 0.62))
             VStack(spacing: 8) {
@@ -1215,93 +1215,20 @@ struct MetronomeView: View {
     }
 }
 
-/// 長按連調的時序協調（@MainActor 類別，避免在 View 結構內以
-/// @Sendable 閉包捕獲狀態）：按下 340 ms 後首發、其後每 62 ms
-/// 一次；340 ms 內抬手 → 由 pressEnded 補發一次普通點按
-/// （母本 addHoldRepeat 的 click 吞吐語義）。
-@MainActor
-private final class HoldRepeater: ObservableObject {
-    private var task: Task<Void, Never>?
-    private var generation = 0
-    private var fired = false
-    /// 按壓中（供按壓亮斑回饋，母本 .glass-press）。
-    @Published private(set) var isPressing = false
-
-    func pressBegan(action: @escaping () -> Void) {
-        guard task == nil else { return }
-        isPressing = true
-        fired = false
-        generation += 1
-        let gen = generation
-        task = Task { @MainActor [weak self] in
-            do {
-                try await Task.sleep(nanoseconds: 340_000_000)
-                // 【全邏輯複查・低】同 Features/HoldRepeater
-                // 的 340 ms 邊界競態修復：睡醒先驗取消，防
-                // pressEnded 先行補發後續行再發（雙發一步）。
-                guard !Task.isCancelled else { return }
-                self?.fired = true
-                action()
-                // 【返修批2・按鍵審計】連調上限 500 發
-                // （≈31 s）：pressing(false) 若因手勢取消
-                // 未送達，連調不致無限持續。
-                for _ in 0..<500 {
-                    try await Task.sleep(nanoseconds: 62_000_000)
-                    guard !Task.isCancelled else { return }
-                    action()
-                }
-            } catch {
-                // 已取消（手指抬起）：結束連調。
-            }
-            // 自然跑完時自清（審計修復）：完成路徑此前不清
-            // task，若 pressing(false) 又未送達，pressBegan 的
-            // guard 會令此鈕在 View 生命週期內永久無反應。
-            // 以代次比對防誤清後繼按壓的 Task。
-            if let self, self.generation == gen { self.task = nil }
-        }
-    }
-
-    func pressEnded(action: () -> Void) {
-        isPressing = false
-        task?.cancel()
-        task = nil
-        if !fired { action() }
-        fired = false
-    }
-}
-
-/// 長按連調步進鈕（母本 addHoldRepeat）。
 private struct MetronomeHoldRepeatButton: View {
     let title: String
     let theme: TunerTheme
     let glassOpacity: Int
     let action: () -> Void
-    @StateObject private var repeater = HoldRepeater()
 
     var body: some View {
-        Text(title)
-            .font(.system(size: 15, weight: .semibold))
-            .frame(maxWidth: .infinity)
-            .frame(height: 40)
-            .glassBackground(in: RoundedRectangle(cornerRadius: 12, style: .continuous), theme: theme, glassOpacity: glassOpacity)
-            .brightness(repeater.isPressing ? 0.10 : 0)
-            .animation(.easeOut(duration: 0.25), value: repeater.isPressing)
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            // 【對照母本審計】改用系統長按識別器的 pressing
-            // 回調驅動連調：舊版 DragGesture(minimumDistance: 0)
-            // 在實機上長按不觸發連調（Laurent 點名）；pressing
-            // 於觸下即回 true、抬手回 false，與 HoldRepeater
-            // 的 340/62 時序正好對接，單擊由 pressEnded 補發。
-            .onLongPressGesture(minimumDuration: 0.34, maximumDistance: 12,
-                                pressing: { pressing in
-                                    if pressing {
-                                        repeater.pressBegan(action: action)
-                                    } else {
-                                        repeater.pressEnded(action: action)
-                                    }
-                                },
-                                perform: {})
-            .accessibilityAddTraits(.isButton)
+        HoldRepeatButton(action: action) {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .glassBackground(in: RoundedRectangle(cornerRadius: 12, style: .continuous),
+                                 theme: theme, glassOpacity: glassOpacity)
+        }
     }
 }
 

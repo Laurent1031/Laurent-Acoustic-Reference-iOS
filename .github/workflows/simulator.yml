@@ -1,0 +1,60 @@
+name: Check native layouts on Simulator
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Build for the installed simulator only
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          python3 - <<'PY'
+          import json, subprocess, os
+          devices = json.loads(subprocess.check_output(["xcrun","simctl","list","devices","available","-j"]))["devices"]
+          phones = [(int(k.split("iOS-")[-1].split("-")[0]), d["name"], d["udid"])
+                    for k, entries in devices.items() if ".iOS-" in k
+                    for d in entries if d["name"].startswith("iPhone")]
+          version, name, udid = max(phones, key=lambda p: (p[0], p[1]=="iPhone 17 Pro", p[1]))
+          assert version >= 26
+          print(f"{name}, iOS {version}")
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"SIM={udid}\n")
+          subprocess.check_call(["xcrun","simctl","boot",udid])
+          PY
+          # Only the Simulator build targets 26 for runner compatibility. The IPA still requires iOS 27.
+          xcodebuild -quiet build -scheme AcousticReference -project AcousticReference.xcodeproj \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath simulator-build IPHONEOS_DEPLOYMENT_TARGET=26.0 CODE_SIGNING_ALLOWED=NO
+      - name: Exercise both pages with microphone access denied
+        run: |
+          set -euo pipefail
+          mkdir -p layouts
+          app=com.laurent.acousticreference
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl install "$SIM" simulator-build/Build/Products/Release-iphonesimulator/AcousticReference.app
+          xcrun simctl privacy "$SIM" revoke microphone "$app"
+          xcrun simctl ui "$SIM" appearance dark
+          xcrun simctl launch "$SIM" "$app"
+          sleep 7
+          xcrun simctl io "$SIM" screenshot layouts/tuner.png
+          xcrun simctl ui "$SIM" appearance light
+          xcrun simctl openurl "$SIM" laurent-acoustic://metronome
+          sleep 3
+          xcrun simctl io "$SIM" screenshot layouts/metronome.png
+          xcrun simctl openurl "$SIM" laurent-acoustic://tuner
+          sleep 2
+          xcrun simctl io "$SIM" screenshot layouts/return.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Simulator-layouts
+          path: layouts/
+          if-no-files-found: error

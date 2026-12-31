@@ -45,6 +45,6 @@ jobs:
           sha256sum "$asset"
           gh release create "v$VERSION" "$asset" --prerelease --target "$SOURCE_SHA" \
             --title "LAURENT · iOS $VERSION" \
-            --notes "本次更新重排调音读数和节拍器控制区，改进频闪相位和延迟节拍处理。适用于 iOS 27 及以上。IPA 未签名，需要 Apple 开发签名。已通过 Xcode 编译和 Apple vDSP 合成信号测试。 尚未完成真机验收。
+            --notes "新增跟手玻璃高光、松手确认的分段切换、持续准音标记和拍点光圈。A4 和 BPM 调整键采用系统长按连调，扩大了触控范围。适用于 iOS 27 及以上。IPA 未签名，需要 Apple 开发签名。已通过 Xcode 编译和 Apple vDSP 合成信号测试。 尚未完成真机验收。
 
           [构建与测试记录](https://github.com/$GH_REPO/actions/runs/$RUN_ID)"

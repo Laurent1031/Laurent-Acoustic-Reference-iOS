@@ -71,7 +71,7 @@ struct TunerView: View {
             let traceHeight: CGFloat = compact ? 38 : 56
             let noteSize: CGFloat = min(performance ? 70 : 56, max(40, availH * 0.075))
             let extra: CGFloat = justStripExpanded && store.tunerSettings.temperament == .just ? 40 : 0
-            let controls: CGFloat = performance ? 0 : (compact ? 132 : 148)
+            let controls: CGFloat = performance ? 0 : (compact ? 144 : 158)
             let chrome: CGFloat = controls + noteSize * 1.2 + traceHeight + (compact ? 254 : 284) + extra
             let gaugeHeight = max(148, min((geo.size.width - 32) * 190 / 320, availH - chrome))
 
@@ -310,9 +310,7 @@ struct TunerView: View {
 
             a4Stepper(theme: theme)
         }
-        // 【專屬規範 §A.9】compact 級列高 34→32（晶片本體
-        // 32 不變、恰入列），與預算 stripH 同步。
-        .frame(height: compact ? 32 : 34)
+        .frame(height: 44)
     }
 
     /// 收藏晶片：點按選樂器（母本 selectInstrument 連重選也走
@@ -480,7 +478,7 @@ struct TunerView: View {
     }
 
     /// A4 步進器（母本行 8630）：−／+ 單步 0.5 Hz、鉗 [430, 450]、
-    /// 長按連調（340 ms 後每 62 ms，母本 addHoldRepeat）；每步一記
+    /// 系統長按連調；每步一記
     /// detent 觸感（架構意見採納項）；讀數點按循環 440/442/443。
     private func a4Stepper(theme: TunerTheme) -> some View {
         HStack(spacing: 2) {
@@ -491,7 +489,7 @@ struct TunerView: View {
                 Text("−")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(theme.textPrimary)
-                    .frame(width: 36, height: 34)
+                    .frame(width: 44, height: 44)
             })
             Button {
                 let presets = TunerSettings.a4Presets
@@ -503,7 +501,7 @@ struct TunerView: View {
                     .font(.system(size: 12.5, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(theme.textPrimary)
-                    .frame(height: 32)
+                    .frame(height: 44)
             }
             .buttonStyle(GlassPressButtonStyle())
             HoldRepeatButton(action: {
@@ -513,7 +511,7 @@ struct TunerView: View {
                 Text("+")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(theme.textPrimary)
-                    .frame(width: 36, height: 34)
+                    .frame(width: 44, height: 44)
             })
         }
         .padding(.horizontal, 4)

@@ -221,7 +221,7 @@ struct PreferencesView: View {
                         Text("−")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(theme.textPrimary)
-                            .frame(width: 30, height: 32)
+                            .frame(width: 44, height: 44)
                     })
                     Button {
                         let presets = TunerSettings.a4Presets
@@ -233,15 +233,13 @@ struct PreferencesView: View {
                             .foregroundStyle(theme.textPrimary)
                             .frame(height: 32)
                     }
-                    // 【返修批7・E13】命中高 32→40（透明
-                    // padding，視覺不變）。
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 6)
                     .buttonStyle(GlassPressButtonStyle())
                     HoldRepeatButton(action: { stepDraftA4(0.5) }, label: {
                         Text("+")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(theme.textPrimary)
-                            .frame(width: 30, height: 32)
+                            .frame(width: 44, height: 44)
                     })
                 }
                 .padding(.horizontal, 4)
