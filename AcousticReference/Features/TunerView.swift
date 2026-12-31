@@ -195,12 +195,17 @@ struct TunerView: View {
                             .foregroundStyle(theme.accent)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
-                        Text(L10n.headerInstrumentLabel(name: store.selectedInstrument.name,
-                                        englishName: store.selectedInstrument.englishName))
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(theme.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
+                        let name = L10n.headerInstrumentLabel(name: store.selectedInstrument.name,
+                                                              englishName: store.selectedInstrument.englishName)
+                        ViewThatFits(in: .horizontal) {
+                            Text(name).fixedSize(horizontal: true, vertical: false)
+                            Text(L10n.isCJK ? L10n.localizedName(store.selectedInstrument.name) : name)
+                                .minimumScaleFactor(0.80)
+                        }
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(theme.textPrimary)
+                        .lineLimit(1)
+                        .accessibilityLabel(Text(name))
                     }
                     Spacer(minLength: 4)
                 }
@@ -520,12 +525,7 @@ struct TunerView: View {
 
     // Show an actionable message only when input needs attention.
     private func statusHint(theme: TunerTheme) -> some View {
-        // 【五維審計 F1／專屬規範 §A.7】訊息單槽輪替：
-        // 權限被拒 ＞ 引擎錯誤 ＞ Drone 錯誤 ＞ 操作提示，
-        // 恆高 18。舊版三條訊息列掛在麥克風區內且未入
-        // 頁面預算——權限被拒/錯誤態下每列令總高 +25，
-        // 把控制座推出頁底（首次拒權限即觸發）。單槽後
-        // 任何狀態下頁面總高不變、控制座永不位移。
+        // Keep the explanation in the status slot and the action in the fixed transport.
         let slotError = engine.permissionDenied
             ? nil : (engine.lastError ?? drone.lastError)
         return HStack(spacing: 7) {
@@ -537,15 +537,6 @@ struct TunerView: View {
                     .font(.system(size: 12.5))
                     .foregroundStyle(theme.clipWarning)
                     .lineLimit(3)
-                Spacer(minLength: 4)
-                Button(L10n.t("前往设置")) {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
-                    }
-                }
-                .font(.system(size: 13, weight: .semibold))
-                .frame(minHeight: 44)
-                .foregroundStyle(theme.accent)
             } else if let error = slotError {
                 Circle()
                     .fill(theme.clipWarning)
@@ -567,6 +558,7 @@ struct TunerView: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 20)
     }
 
     @ViewBuilder
@@ -912,21 +904,24 @@ struct TunerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     private func micControls(theme: TunerTheme) -> some View {
-        // 訊息已移入 statusHint 單槽（五維審計 F1）：本區
-        // 恆為按鈕本體 45.5，控制座在任何狀態下不位移。
-        Button {
+        let denied = engine.permissionDenied && !engine.isRunning
+        let symbol = engine.isRunning ? "stop.fill" : (denied ? "gearshape.fill" : "mic.fill")
+        let title = engine.isRunning ? "校音中 · 点击停止" : (denied ? "前往设置" : "开启麦克风校音")
+        return Button {
             if engine.isRunning {
                 engine.stop()
+            } else if denied {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             } else {
                 Task { await engine.start() }
             }
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: engine.isRunning ? "stop.fill" : "mic.fill")
+                Image(systemName: symbol)
                     .contentTransition(.symbolEffect(.replace))
-                    .animation(reduced ? nil : AppMotion.capsule, value: engine.isRunning)
+                    .animation(reduced ? nil : AppMotion.capsule, value: symbol)
                     .accessibilityHidden(true)
-                Text(engine.isRunning ? L10n.t("校音中 · 点击停止") : L10n.t("开启麦克风校音"))
+                Text(L10n.t(title))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }

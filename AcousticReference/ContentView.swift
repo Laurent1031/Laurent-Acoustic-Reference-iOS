@@ -218,6 +218,12 @@ struct ContentView: View {
             // 同屏模式已取消（2026-11-26 Laurent 指示）：舊存檔
             // 若停在 .dual 就地收斂為調音頁，避免落入無入口頁面。
             if store.appMode == .dual { store.appMode = .tuner }
+            #if targetEnvironment(simulator)
+            // Simulator layout checks launch into the page without a system URL confirmation sheet.
+            if ProcessInfo.processInfo.arguments.contains("-LayoutMetronome") {
+                store.appMode = .metronome
+            }
+            #endif
             HapticsEngine.shared.isEnabled = engine.settings.hapticsOn
             UISoundEngine.shared.isEnabled = engine.settings.soundsOn
             // 【返修批10】啟動即預熱震動／音效引擎：引擎

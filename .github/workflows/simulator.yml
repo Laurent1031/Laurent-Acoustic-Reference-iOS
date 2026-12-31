@@ -51,11 +51,11 @@ jobs:
           sleep 7
           xcrun simctl io "$SIM" screenshot layouts/tuner.png
           xcrun simctl ui "$SIM" appearance light
-          xcrun simctl openurl "$SIM" laurent-acoustic://metronome
-          sleep 3
+          xcrun simctl launch --terminate-running-process "$SIM" "$app" -LayoutMetronome
+          sleep 6
           xcrun simctl io "$SIM" screenshot layouts/metronome.png
-          xcrun simctl openurl "$SIM" laurent-acoustic://tuner
-          sleep 2
+          xcrun simctl launch --terminate-running-process "$SIM" "$app"
+          sleep 6
           xcrun simctl io "$SIM" screenshot layouts/return.png
       - uses: actions/upload-artifact@v4
         with:
