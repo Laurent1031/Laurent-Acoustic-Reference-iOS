@@ -885,7 +885,7 @@ struct MetronomeView: View {
             wideMenuRow(theme: theme, compact: compact, title: L10n.t("渐速"),
                         value: viewModel.rampState.active
                             ? "\(viewModel.rampState.from) → \(viewModel.rampState.to)"
-                            : L10n.t("关闭"),
+                            : L10n.t("未启用"),
                         panel: .ramp)
         }
     }

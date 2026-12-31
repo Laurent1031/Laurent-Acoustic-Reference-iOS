@@ -2670,7 +2670,8 @@
    "偏高": "Zu hoch",
    "准音": "Stimmig",
    "调音触感 · Tuning Haptics": "Stimm-Haptik · Tuning Haptics",
-   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Haptische Hinweise werden stärker, je näher die Tonhöhe rückt, mit Bestätigung bei Toleranz und Sperrung"
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Haptische Hinweise werden stärker, je näher die Tonhöhe rückt, mit Bestätigung bei Toleranz und Sperrung",
+   "未启用": "Aus"
   },
   "en": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics unavailable (system vibration fallback)",
@@ -2835,7 +2836,8 @@
    "偏高": "Sharp",
    "准音": "In Tune",
    "调音触感 · Tuning Haptics": "Tuning Haptics",
-   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Haptic cues grow stronger as pitch nears the target, with confirmation on entering tolerance and locking"
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Haptic cues grow stronger as pitch nears the target, with confirmation on entering tolerance and locking",
+   "未启用": "Off"
   },
   "fr": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics indisponible (vibration système)",
@@ -2999,7 +3001,8 @@
    "偏高": "Trop haut",
    "准音": "Juste",
    "调音触感 · Tuning Haptics": "Haptique d'accordage · Tuning Haptics",
-   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Retours haptiques croissants à l'approche de la hauteur, confirmation dans la tolérance et au verrouillage"
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Retours haptiques croissants à l'approche de la hauteur, confirmation dans la tolérance et au verrouillage",
+   "未启用": "Désactivé"
   },
   "ja": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics 利用不可（システム振動にフォールバック）",
@@ -3163,7 +3166,8 @@
    "偏高": "高い",
    "准音": "合っている",
    "调音触感 · Tuning Haptics": "チューニング触覚 · Tuning Haptics",
-   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "音程が近づくほど強くなる触覚ヒント、許容範囲内とロック時の確認振動"
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "音程が近づくほど強くなる触覚ヒント、許容範囲内とロック時の確認振動",
+   "未启用": "オフ"
   },
   "ko": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics 사용 불가(시스템 진동으로 대체)",
@@ -3327,7 +3331,8 @@
    "偏高": "높음",
    "准音": "정확함",
    "调音触感 · Tuning Haptics": "조율 햅틱 · Tuning Haptics",
-   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "음정에 가까워질수록 강해지는 햅틱 힌트, 허용 범위 진입 및 잠금 시 확인 진동"
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "음정에 가까워질수록 강해지는 햅틱 힌트, 허용 범위 진입 및 잠금 시 확인 진동",
+   "未启用": "꺼짐"
   },
   "ru": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics недоступен (системная вибрация)",
@@ -3493,7 +3498,8 @@
    "偏高": "Выше",
    "准音": "Точно",
    "调音触感 · Tuning Haptics": "Тактильная настройка · Tuning Haptics",
-   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Тактильные подсказки усиливаются при приближении высоты, подтверждение в допуске и при фиксации"
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "Тактильные подсказки усиливаются при приближении высоты, подтверждение в допуске и при фиксации",
+   "未启用": "Выкл."
   },
   "zh-TW": {
    "Core Haptics 不可用（降级为系统震动）": "Core Haptics 不可用（降級為系統震動）",
@@ -3657,7 +3663,8 @@
    "偏高": "偏高",
    "准音": "準音",
    "调音触感 · Tuning Haptics": "調音觸感 · Tuning Haptics",
-   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "調音時隨音分接近漸強提示，進入容差與鎖定時確認震動"
+   "调音时随音分接近渐强提示，进入容差与锁定时确认震动": "調音時隨音分接近漸強提示，進入容差與鎖定時確認震動",
+   "未启用": "未啟用"
   }
  },
  "第 %d 拍": {
