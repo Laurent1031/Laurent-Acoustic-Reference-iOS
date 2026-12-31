@@ -84,3 +84,24 @@ enum Temperament: String, CaseIterable, Codable, Sendable {
     case equal
     case just
 }
+
+/// Timed confirmation is distinct from the instantaneous tolerance check.
+/// Missing frames, a new pitch or an interrupted clock start a new interval.
+struct PitchHold {
+    private var midi: Int?
+    private var began: TimeInterval = 0
+    private var previous: TimeInterval = 0
+
+    mutating func update(target: Int?, inTune: Bool, at time: TimeInterval) -> Bool {
+        guard inTune, let target, time.isFinite else {
+            midi = nil
+            return false
+        }
+        if midi != target || time < previous || time - previous > 0.28 {
+            began = time
+            midi = target
+        }
+        previous = time
+        return time - began >= 0.650
+    }
+}

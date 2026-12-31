@@ -314,7 +314,7 @@ final class MetronomeViewModel: ObservableObject {
         adjustWatchdog?.cancel()
         adjustWatchdog = Task { @MainActor [weak self] in
             while true {
-                try? await Task.sleep(nanoseconds: 350_000_000)
+                do { try await Task.sleep(nanoseconds: 350_000_000) } catch { return }
                 guard let self, self.bpmAdjusting else { return }
                 if ProcessInfo.processInfo.systemUptime - self.lastDragAt > 0.35 {
                     self.endAdjust()
@@ -778,6 +778,10 @@ final class MetronomeViewModel: ObservableObject {
                            durationMs: min(950, max(180, beatMs * 0.92)),
                            level: event.level, isCountIn: event.isCountIn,
                            active: true)
+        // Publish the attack now, even on displays slower than the attack duration.
+        pulseRender.level = event.level
+        pulseRender.isCountIn = event.isCountIn
+        pulseRender.value = 1
         ensureDisplayLink()
     }
 
@@ -797,14 +801,8 @@ final class MetronomeViewModel: ObservableObject {
                 pulse.active = false
                 pulseRender.value = 0
             } else {
-                let t = elapsedMs / pulse.durationMs
-                // 母本包絡：attack 段三次方入、decay 段 2.4 次冪出。
-                // 【F1】寫入改走 pulseRender（值與時序不變）。
-                pulseRender.value = t < 0.08
-                    ? 1 - pow(1 - t / 0.08, 3)
-                    : pow(1 - t, 2.4)
-                pulseRender.level = pulse.level
-                pulseRender.isCountIn = pulse.isCountIn
+                let t = min(1, max(0, elapsedMs / pulse.durationMs))
+                pulseRender.value = pow(1 - t, 2.4)
             }
         }
         if !odoSettled { stepOdometer(dt: dt) }
@@ -861,12 +859,12 @@ final class MetronomeViewModel: ObservableObject {
 
     private func syncOdometerTarget() {
         let v = settings.bpm
-        // 【返修批3・Laurent 定調】里程表恆以「整數 BPM」為
-        // 目標行 spring 滾動——拖動中亦然：拖動跨過取整門檻
-        // 即向新整數滾，滾動只是中途特效，落位必須精確是
-        // 整數本身。舊版拖動把連續小數直餵柱位（setOdometer
-        // Continuous），數字恆停在兩格之間（實機截圖數字
-        // 互相疊壓、Laurent 點名「卡在中間」），已廢除。
+        // Fingers and large jumps should never be chasing a rolling digit.
+        if bpmAdjusting || abs(v - odoValue) > 5 {
+            setOdometerImmediate(v)
+            return
+        }
+        guard v != odoValue else { return }
         let dir = v > odoValue ? 1 : (v < odoValue ? -1 : 0)
         odoValue = v
         let digits = [v / 100, (v / 10) % 10, v % 10]

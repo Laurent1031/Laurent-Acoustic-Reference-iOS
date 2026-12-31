@@ -67,6 +67,8 @@ struct ContentView: View {
     /// 視圖樹跟著重算——實機「亮斑特別卡頓」的根因。改由
     /// GlowSpotModel 單獨持有，只有亮斑層觀察它、只有亮
     /// 斑層重繪，根視圖不再被觸摸牽動。
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityReduceTransparency) private var solid
     @StateObject private var glowModel = GlowSpotModel()
 
     init() {
@@ -132,7 +134,7 @@ struct ContentView: View {
             // 演奏態時上面留一條白）。
             theme.background.ignoresSafeArea()
 
-            PageGlowView(model: glowModel, theme: theme)
+            if !reduced && !solid { PageGlowView(model: glowModel, theme: theme) }
 
             VStack(spacing: 0) {
                 topBar(theme: theme)
@@ -140,23 +142,26 @@ struct ContentView: View {
                 ZStack {
                     TunerView(engine: engine, store: store, drone: droneEngine)
                         .opacity(mode == .tuner ? 1 : 0)
+                        .offset(x: reduced || mode == .tuner ? 0 : -12)
                         .allowsHitTesting(mode == .tuner)
                         .accessibilityHidden(mode != .tuner)
                     MetronomeView(engine: metronomeEngine,
                                   viewModel: metronomeViewModel,
                                   store: store)
                         .opacity(mode == .metronome ? 1 : 0)
+                        .offset(x: reduced || mode == .metronome ? 0 : 12)
                         .allowsHitTesting(mode == .metronome)
                         .accessibilityHidden(mode != .metronome)
                 }
                 // 【專屬系統・動效】模式切換交叉淡化（AppMotion
                 // 令牌）：舊版 opacity 硬切無過渡。
-                .animation(AppMotion.pageFade, value: mode)
+                .animation(reduced ? nil : AppMotion.pageFade, value: mode)
+                .clipped()
             }
         }
         .background {
-            GlowTouchTracker { event in
-                glowModel.handle(event)
+            if !reduced && !solid {
+                GlowTouchTracker { event in glowModel.handle(event) }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -166,7 +171,7 @@ struct ContentView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(AppMotion.capsule,
+        .animation(reduced ? nil : AppMotion.capsule,
                    value: metronomeViewModel.capsuleVisible)
         // 開機動畫覆蓋層（返修批3）：最上層，退場後移除。
         .overlay {
@@ -179,6 +184,11 @@ struct ContentView: View {
                 .ignoresSafeArea()
                 .zIndex(10)
             }
+        }
+        .environment(\.surfaceLight, glowModel)
+        .onChange(of: reduced || solid) { _, _ in glowModel.reset() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { glowModel.reset() }
         }
         .preferredColorScheme(store.effectiveForcedColorScheme)
         let withSheets = content
@@ -719,9 +729,16 @@ struct GlowSpot {
 final class GlowSpotModel: ObservableObject {
     @Published private(set) var spot: GlowSpot?
 
+    private var generation: UInt = 0
+    func reset() {
+        generation &+= 1
+        spot = nil
+    }
+
     func handle(_ event: GlowTouchEvent) {
         switch event {
         case .began(let point):
+            generation &+= 1
             if var current = spot {
                 if current.point != point || current.fading {
                     current.point = point
@@ -753,13 +770,15 @@ final class GlowSpotModel: ObservableObject {
         case .ended:
             guard var current = spot, !current.fading else { return }
             current.fading = true
+            current.stretch = 1
+            let ended = generation
             spot = current
             // 【返修批15】移除延時 0.35→1.0 s：熄滅動畫
             // 改 0.9 s 緩衰（AppMotion.glowOut），移除須
             // 在淡出走完之後，否則尾段被硬切。
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) {
                 [weak self] in
-                guard let self, self.spot?.fading == true else { return }
+                guard let self, self.generation == ended, self.spot?.fading == true else { return }
                 self.spot = nil
             }
         }
@@ -787,7 +806,7 @@ struct PageGlowView: View {
 
     var body: some View {
         ZStack {
-            if let spot = model.spot {
+            if let spot = model.spot, !theme.isPit {
                 GlowSpotView(spot: spot, theme: theme)
             }
         }
@@ -922,29 +941,39 @@ private final class GlowAnchorView: UIView {
 /// 後到事件覆寫同一元素的行為一致）。
 private final class GlowTouchRecognizer: UIGestureRecognizer {
     var onEvent: ((GlowTouchEvent) -> Void)?
+    private weak var primary: UITouch?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesBegan(touches, with: event)
-        for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
-            onEvent?(.began(touch.location(in: view)))
-        }
+        guard primary == nil, let first = touches.first else { return }
+        primary = first
+        onEvent?(.began(first.location(in: view)))
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesMoved(touches, with: event)
-        for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
-            onEvent?(.moved(touch.location(in: view)))
-        }
+        if let primary, touches.contains(primary) { onEvent?(.moved(primary.location(in: view))) }
+    }
+
+    private func finish(_ touches: Set<UITouch>) {
+        guard let primary, touches.contains(primary) else { return }
+        self.primary = nil
+        onEvent?(.ended)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        finish(touches)
         super.touchesEnded(touches, with: event)
-        if !touches.isEmpty { onEvent?(.ended) }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        finish(touches)
         super.touchesCancelled(touches, with: event)
-        if !touches.isEmpty { onEvent?(.ended) }
+    }
+
+    override func reset() {
+        if primary != nil { primary = nil; onEvent?(.ended) }
+        super.reset()
     }
 }
 

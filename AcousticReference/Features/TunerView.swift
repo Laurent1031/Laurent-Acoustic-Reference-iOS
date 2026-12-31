@@ -911,6 +911,7 @@ struct TunerView: View {
     // MARK: - 麥克風控制
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     private func micControls(theme: TunerTheme) -> some View {
         // 訊息已移入 statusHint 單槽（五維審計 F1）：本區
@@ -924,6 +925,8 @@ struct TunerView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: engine.isRunning ? "stop.fill" : "mic.fill")
+                    .contentTransition(.symbolEffect(.replace))
+                    .animation(reduced ? nil : AppMotion.capsule, value: engine.isRunning)
                     .accessibilityHidden(true)
                 Text(engine.isRunning ? L10n.t("校音中 · 点击停止") : L10n.t("开启麦克风校音"))
                     .lineLimit(1)
@@ -933,6 +936,7 @@ struct TunerView: View {
             .foregroundStyle(theme.onAccent)
             .frame(maxWidth: .infinity, minHeight: 50)
             .background(theme.accent, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay { GlassFinish(shape: RoundedRectangle(cornerRadius: 17), theme: theme) }
             .contentShape(Rectangle())
         }
         .buttonStyle(GlassPressButtonStyle())
@@ -992,6 +996,7 @@ struct TunerLiveDisplay: View {
 
     // 舞台左右滑（母本 wireStageSwipe）：主顯示區的推入動畫
     // 執行期值（自 ±14pt／0.35 透明回彈至原位，240 ms）。
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var stageNudgeX: CGFloat = 0
     @State private var stageNudgeOpacity: Double = 1
 
@@ -1022,6 +1027,9 @@ struct TunerLiveDisplay: View {
                     )
                 }
             }
+            .id(store.tunerDisplayMode)
+            .transition(.opacity)
+            .animation(reduced ? nil : .easeOut(duration: 0.14), value: store.tunerDisplayMode)
             .frame(height: gaugeHeight)
             .offset(x: stageNudgeX)
             .opacity(stageNudgeOpacity)
@@ -1066,7 +1074,7 @@ struct TunerLiveDisplay: View {
                 let dir = dx < 0 ? 1 : -1
                 let before = store.selectedInstrumentId
                 store.stepFavoriteInstrument(dir: dir)
-                guard store.selectedInstrumentId != before else { return }
+                guard store.selectedInstrumentId != before, !reduced else { return }
                 stageNudgeX = dir > 0 ? 14 : -14
                 stageNudgeOpacity = 0.35
                 withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) {
@@ -1088,12 +1096,15 @@ struct TunerNoteRow: View {
     let noteSize: CGFloat
     let octaveSize: CGFloat
     @Binding var justStripExpanded: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 12) {
+            HStack(spacing: 6) {
                 HStack(alignment: .lastTextBaseline, spacing: 2) {
                     Text(render.hasNote ? render.noteText : "—")
+                        .contentTransition(.opacity)
+                        .animation(reduced ? nil : .easeOut(duration: 0.11), value: render.noteText)
                         .font(.system(size: noteSize, weight: .semibold, design: .rounded))
                         .foregroundStyle(noteColor)
                     Text(render.octaveText)
@@ -1101,8 +1112,20 @@ struct TunerNoteRow: View {
                         .foregroundStyle(theme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                Rectangle().fill(theme.textMuted.opacity(0.35))
-                    .frame(width: 1, height: noteSize * 0.76)
+                ZStack {
+                    Capsule().fill(theme.textMuted.opacity(0.36))
+                        .frame(width: 1, height: noteSize * 0.76)
+                        .opacity(render.noteLocked ? 0 : 1)
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(theme.okText)
+                        .scaleEffect(render.noteLocked || reduced ? 1 : 0.6)
+                        .opacity(render.noteLocked ? 1 : 0)
+                        .shadow(color: theme.ok.opacity(reduced || theme.isPit ? 0 : 0.30), radius: 5)
+                        .accessibilityHidden(true)
+                }
+                .frame(width: 19)
+                .animation(reduced ? nil : AppMotion.settle, value: render.noteLocked)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(render.hasNote && !viewModel.noSignal ? render.centsDisplayText : "— ¢")
                         .font(.system(size: noteSize * 0.49, weight: .semibold, design: .rounded))
@@ -1289,6 +1312,7 @@ struct PitchTraceView: View {
     var pageVisible: Bool = true
     let onTap: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private static let span: TimeInterval = 8.0
     private static let range: Double = 50
 
@@ -1307,10 +1331,10 @@ struct PitchTraceView: View {
             if hasSignal {
                 Canvas { ctx, size in drawTrace(in: &ctx, size: size) }
             } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 25.0, paused: !pageVisible)) { context in
+                TimelineView(.animation(minimumInterval: 1.0 / 25.0, paused: reduced || !pageVisible)) { context in
                     Canvas { ctx, size in
                         drawIdle(in: &ctx, size: size,
-                                 ts: context.date.timeIntervalSince1970)
+                                 ts: reduced ? 0 : context.date.timeIntervalSince1970)
                     }
                 }
             }
@@ -1407,16 +1431,19 @@ struct PitchTraceView: View {
         for s in samples {
             guard let c = s.cents, c.isFinite else { flush(); continue }
             lastValid = (t: s.t, cents: c)
-            let x = w - CGFloat(tEnd - s.t) / CGFloat(Self.span) * w
+            let x = w - 6 - CGFloat(tEnd - s.t) / CGFloat(Self.span) * w
             if x < -4 { continue }
             segment.append(CGPoint(x: max(0, x), y: yFor(c, h: h)))
         }
         flush()
         // 末端點（最新有效樣本）
-        if let newest = lastValid {
+        if let newest = lastValid, newest.t >= tEnd - Self.span {
             let c = newest.cents
-            let x = w - CGFloat(tEnd - newest.t) / CGFloat(Self.span) * w
+            let x = w - 6 - CGFloat(tEnd - newest.t) / CGFloat(Self.span) * w
             let p = CGPoint(x: max(0, x), y: yFor(c, h: h))
+            let dot = abs(c) <= tolerance ? theme.ok : theme.accent
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)),
+                     with: .color(dot.opacity(0.20)))
             ctx.fill(Path(ellipseIn: CGRect(x: p.x - 2.8, y: p.y - 2.8,
                                             width: 5.6, height: 5.6)),
                      with: .color(abs(c) <= tolerance ? theme.ok : theme.accent))

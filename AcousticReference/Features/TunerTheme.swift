@@ -454,72 +454,105 @@ extension TunerTheme {
 /// 批7 定版單一彈簧敘事，不併入本表）。
 enum AppMotion {
     /// 果凍按壓：按鍵、晶片、滑桿拇指。
-    static let jelly = Animation.spring(response: 0.38, dampingFraction: 0.52)
+    static let jelly = Animation.spring(response: 0.31, dampingFraction: 0.74)
     /// 鏡片歸位與 morph：分段鏡片、選中態位移。
-    static let lens = Animation.spring(response: 0.38, dampingFraction: 0.82)
+    static let lens = Animation.spring(response: 0.30, dampingFraction: 0.85)
     /// 浮動元素進出：節拍器膠囊、浮層。
     static let capsule = Animation.spring(response: 0.32, dampingFraction: 0.9)
     /// 頁面模式切換交叉淡化。
-    static let pageFade = Animation.easeInOut(duration: 0.25)
-    /// 背景亮斑點亮／熄滅。【返修批15】依 Laurent 第二支
-    /// 參考視頻（玻璃表面鏡面光澤）改時長：點亮 0.12→
-    /// 0.25（柔和浮現、不再啪地彈出）、熄滅 0.3→0.9
-    /// （離手後緩慢衰減近一秒，母本 0.3 的硬切與參考的
-    /// 呼吸式衰減不符；GlowSpotModel 的移除延時同步改
-    /// 1.0 s，見 ContentView）。
-    static let glowIn = Animation.easeOut(duration: 0.25)
-    static let glowOut = Animation.easeOut(duration: 0.9)
+    static let pageFade = Animation.easeInOut(duration: 0.19)
+    static let settle = Animation.spring(response: 0.36, dampingFraction: 0.78)
+    static let glowIn = Animation.easeOut(duration: 0.095)
+    static let glowOut = Animation.easeOut(duration: 0.38)
 }
 
 // MARK: - 液態玻璃（全量替換・2026-11-26 Laurent 指示）
 
-/// 玻璃表面：系統 Liquid Glass 真折射（glassEffect）為
-/// 本體——Laurent 指示「液態玻璃部分全部替換、做好做
-/// 精、尤其是細節」。
-///
-/// 沿革：第一版在折射層上壓白色覆蓋（×0.55）＋手繪描邊，
-/// 實機成乳白磨砂（Laurent 特寫截圖自評「一坨」）；返修
-/// 批降覆蓋至 ×0.30 仍屬貼補；其後全量替換為純系統玻璃
-/// 單層。返修批9 依 Laurent 的 iOS 27 組件規範在本體之
-/// 上補回克制的自繪光學層（見下段）——與批1 的分野是總
-/// 量：覆蓋不再是主體，只是鏡面定義的補筆。
-///
-/// 不透明度（8–96）語義（返修批10 改透明優先）：本體
-/// .clear＋tint alpha = 0.02 + 0.22t（見 TunerTheme
-/// .glass）＋底填充 0.22t 雙通道共同驅動。低端趨近
-/// 純水晶、高端仍可讀，預設是清透濃度；玻璃的立體與
-/// 流動感由光學層（散射／徑向高光／穹光／內影／描邊）
-/// 與頁底環境光承載，不靠染色。
-/// interactive 不加於本背景層：按壓形變作用在控件本體
-/// （GlassPressButtonStyle／鏡片），不加在襯底。
-///
-/// 【返修批9・組件系統】在系統玻璃本體之上補 Laurent
-/// 規範的自繪光學層（皆為靜態漸變、零逐幀成本）：虹
-/// 彩散射（流體色彩）＋左上徑向高光（日光折射）＋1px
-/// 漸變高光內描邊（左上鏡面→右下虹彩）。批1 的教訓
-/// 是「白色覆蓋×0.55」把折射蓋死；本層總量克制（散
-/// 射 ≤0.055、高光 ≤0.10 深／0.32 淺、描邊 1px），只
-/// 補系統玻璃在深色頁底上欠缺的鏡面定義，不奪本體。
+// A shared pointer in window coordinates. Only the small specular overlays
+// observe changes. No second gesture recognizer is installed on a button.
+private struct SurfaceLightKey: EnvironmentKey {
+    static let defaultValue: GlowSpotModel? = nil
+}
+
+extension EnvironmentValues {
+    var surfaceLight: GlowSpotModel? {
+        get { self[SurfaceLightKey.self] }
+        set { self[SurfaceLightKey.self] = newValue }
+    }
+}
+
+private struct MovingReflection<S: InsettableShape>: View {
+    @ObservedObject var source: GlowSpotModel
+    let shape: S
+    let theme: TunerTheme
+
+    var body: some View {
+        if let spot = source.spot {
+            GeometryReader { proxy in
+                let frame = proxy.frame(in: .global)
+                let radius = min(132, max(74, frame.width * 0.42))
+                if frame.width > 0, frame.height > 0,
+                   frame.insetBy(dx: -radius, dy: -radius).contains(spot.point) {
+                    let origin = UnitPoint(x: (spot.point.x - frame.minX) / frame.width,
+                                           y: (spot.point.y - frame.minY) / frame.height)
+                    let light = theme.isPit ? theme.accent : Color.white
+                    let rim = RadialGradient(colors: [light, theme.accent.opacity(0.48), .clear],
+                                             center: origin, startRadius: 0, endRadius: radius)
+                    ZStack {
+                        shape.fill(rim).opacity(theme.isPit ? 0.045 : 0.095)
+                        shape.strokeBorder(rim, lineWidth: 1.5).opacity(theme.isPit ? 0.43 : 0.88)
+                    }
+                    .opacity(spot.fading ? 0 : 1)
+                    .animation(spot.fading ? AppMotion.glowOut : nil, value: spot.fading)
+                }
+            }
+        }
+    }
+}
+
+struct GlassFinish<S: InsettableShape>: View {
+    let shape: S
+    let theme: TunerTheme
+    @Environment(\.surfaceLight) private var light
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
+    var body: some View {
+        ZStack {
+            if !solid {
+                shape.fill(LinearGradient(
+                    colors: [(theme.isPit ? theme.accent : .white).opacity(theme.isPit ? 0.04 : 0.105),
+                             .clear, .black.opacity(0.045)], startPoint: .top, endPoint: .bottom))
+                shape.strokeBorder(theme.glassStrokeGradient, lineWidth: 0.85)
+                if !reduced, let light {
+                    MovingReflection(source: light, shape: shape, theme: theme)
+                }
+            } else {
+                shape.strokeBorder(theme.textSecondary.opacity(0.30), lineWidth: 1)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct GlassSurface<S: InsettableShape>: View {
     let shape: S
     let theme: TunerTheme
     let glassOpacity: Int
-    /// 【五維審計・設計 G9】系統「減少透明度」開啟時跳
-    /// 過三層自繪裝飾（散射/高光/描邊），只留玻璃本體＋
-    /// 底填充——裝飾層在降透明語境下只添噪聲。
-    @Environment(\.accessibilityReduceTransparency)
-    private var reduceTransparency
+    @Environment(\.accessibilityReduceTransparency) private var solid
 
     var body: some View {
-        shape
-            .fill(theme.glassTintBase
-                .opacity(theme.glassBaseFillAlpha(glassOpacity)))
-            .glassEffect(theme.glass(glassOpacity), in: shape)
-            .overlay {
-                if !reduceTransparency {
-                    shape.strokeBorder(theme.glassStrokeGradient, lineWidth: 0.75)
-                }
+        ZStack {
+            if solid {
+                shape.fill(theme.glassTintBase)
+            } else {
+                shape.fill(theme.glassTintBase.opacity(theme.glassBaseFillAlpha(glassOpacity)))
+                    .glassEffect(theme.glass(glassOpacity), in: shape)
             }
+            GlassFinish(shape: shape, theme: theme)
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -537,25 +570,8 @@ extension View {
 
 // MARK: - 統一分段切換（返修批12）
 
-/// 【返修批11】GlassSegmentedControl 與 GlassSlider 已刪
-/// （自製鏡片定位曾因 GlassEffectContainer 佈局語義漂移、
-/// 實機全體右移約半格）；滑桿改系統原生 Slider 保留至今。
-/// 【返修批12】分段改原生 Picker(.segmented) 後實機回報：
-/// 頂欄模式切換與偏好頁全部 chips 切換不過去，僅調音頁兩
-/// 處（記譜／實音、指針／頻閃）可切。Laurent 定版「所有
-/// 切换都像记谱实音看齐」＋點名要 watchOS 式效果（選中
-/// 時顏色變化＋背景變化，系統分段控件不提供 accent 選
-/// 中色）——分段統一改本組件：每格為原生 Button（與全
-/// App 其他可點控件同一命中路徑），選中膠囊以佈局格位
-/// ＋matchedGeometryEffect 滑動（不經任何手算座標，批
-/// 10 的偏移病根結構性不存在），選中底色轉深、圖標與
-/// 文字轉 accent 色（Laurent 參考圖：Apple Watch 的
-/// Library／Collections 切換）。
-/// 【返修批15】鏡片改自持層＋可拖動水滴（Laurent 點名
-/// 拖動效果缺失＋玻璃照 2026-11-27 定版標準重做，參
-/// 考影片＝Apple Music 液態玻璃標籤欄）：格位改由容
-/// 器實寬量測算出（組件自身座標、非全局手算），詳見
-/// struct 內成員註；批 12 的 Button 命中路徑不變。
+/// Keep the live page stable while exploring the track. GestureState restores
+/// the lens automatically if scrolling, a sheet or the OS cancels the drag.
 struct SegmentedSwitch<Option: Hashable>: View {
     let options: [(option: Option, title: String, symbol: String?)]
     @Binding var selection: Option
@@ -563,206 +579,92 @@ struct SegmentedSwitch<Option: Hashable>: View {
     let glassOpacity: Int
     var fontSize: CGFloat = 13
     var height: CGFloat = 30
-    // 【返修批15・鏡片拖動】批 12/13 的鏡片只靠 matched-
-    // Geometry 在點按之間滑移、組件本身無任何拖動手
-    // 勢——Laurent 實機點名「拖动效果完全不见」。本批
-    // 改自持鏡片層（位置由組件自身座標內的等分格位算
-    // 出，格寬來自容器實寬量測、非全局座標手算，批 10
-    // 的偏移病根不成立）：
-    // ・鏡片本體＝系統 .clear.interactive() 真玻璃
-    //   （theme.lensGlass）：Laurent 2026-11-27 定版標
-    //   準「填充近零、靠折射／邊緣高光／虹彩撐起」；
-    //   批 13 的 segmentedPillGlass（.regular＋0.4–0.5
-    //   tint）與該標準相距最遠，本批棄用（令牌保留，
-    //   取捨說明見本批報告）。選中「背景變化」由鏡片
-    //   折射＋描邊＋投影承載、「顏色變化」由 accent
-    //   前景承載（批 12 參考圖要求不變）。
-    // ・拖動：simultaneousGesture 疊加 DragGesture，
-    //   水平主導且位移 >4pt 才進拖動態（縱向捲動不被
-    //   劫持——偏好 sheet 的 SettingsChips 在 Scroll-
-    //   View 內）；鏡片中心 1:1 跟指、依水平速度沿拖
-    //   動方向拉伸（scaleX 上限 ≈1.45、scaleY 反向微
-    //   縮守體積感）；鏡片中心越格即時切換選中（與參
-    //   考影片 Apple Music 標籤欄同語義）；放手鏡片
-    //   以 AppMotion.lens 彈簧歸位、拉伸以 jelly 鬆弛。
-    // ・點按路徑原封不動（原生 Button 命中，批 12 的
-    //   修復不回退），點按切換另加一次輕微拉伸脈衝。
-    // ・標籤恆在鏡片之上（ZStack 序：軌道→鏡片→標
-    //   籤）：選中字不經折射扭曲——Laurent「選中字須
-    //   清晰」是硬標準（批 7 教訓）；參考影片中標籤在
-    //   鏡片下受折射放大，與此標準衝突，本批取標準、
-    //   捨影片的標籤折射（取捨已註明、待實機裁決）。
-    /// 容器實寬（量測回寫，格位幾何的唯一輸入）。
-    @State private var containerWidth: CGFloat = 0
-    /// 拖動中鏡片左緣 x（組件座標）；nil = 靜止於選中格。
-    @State private var dragLensX: CGFloat? = nil
-    /// 鏡片水平拉伸（1 = 原形）。
-    @State private var lensStretch: CGFloat = 1
-    /// 已進拖動態／本手勢已判定縱向（拒絕接管）。
-    @State private var dragging = false
-    @State private var dragRejected = false
+    @State private var width: CGFloat = 0
+    @GestureState private var scrub: DragGesture.Value?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityReduceTransparency) private var solid
 
-    private var segWidth: CGFloat {
-        containerWidth > 0
-            ? (containerWidth - 4) / CGFloat(max(options.count, 1))
-            : 0
+    private var segment: CGFloat { max(0, width - 4) / CGFloat(max(1, options.count)) }
+    private func isHorizontal(_ drag: DragGesture.Value) -> Bool {
+        abs(drag.translation.width) > abs(drag.translation.height) * 1.3 &&
+        abs(drag.translation.height) < height && segment > 0 && options.count > 1
     }
-
-    /// 指定選項的鏡片靜止左緣（軌道 padding 2＋格內 1）。
-    private func restLensX(for option: Option) -> CGFloat {
-        let idx = options.firstIndex { $0.option == option } ?? 0
-        return 2 + CGFloat(idx) * segWidth + 1
-    }
-
-    /// 鏡片當下左緣：拖動跟指、靜止歸位選中格。
-    private var displayedLensX: CGFloat {
-        dragLensX ?? restLensX(for: selection)
+    private func index(at x: CGFloat) -> Int {
+        min(max(0, Int((x - 2) / max(1, segment))), max(0, options.count - 1))
     }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            if containerWidth > 0 {
-                Capsule()
-                    .fill(.clear)
-                    .glassEffect(theme.lensGlass, in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(
-                            theme.glassPressedStrokeGradient(true),
-                            lineWidth: 1)
-                    }
-                    .shadow(color: .black.opacity(0.18),
-                            radius: 3, y: 1)
-                    .frame(width: max(segWidth - 2, 0),
-                           height: max(height - 2, 0))
-                    .scaleEffect(x: lensStretch,
-                                 y: 1 - (lensStretch - 1) * 0.22)
-                    .offset(x: displayedLensX, y: 3)
-                    .animation(dragging ? nil : AppMotion.lens,
-                               value: displayedLensX)
-                    .animation(dragging ? nil : AppMotion.jelly,
-                               value: lensStretch)
-                    .allowsHitTesting(false)
-            }
+        let selected = options.firstIndex { $0.option == selection } ?? 0
+        let preview = scrub.map { index(at: $0.location.x) } ?? selected
+        let rest = CGFloat(selected) * segment
+        let raw = scrub.map { $0.location.x - 2 - segment / 2 } ?? rest
+        let travel = max(0, width - segment - 4)
+        let offset = reduced ? CGFloat(preview) * segment : min(travel, max(0, raw))
+        let velocity = min(1, abs(scrub?.velocity.width ?? 0) / 1450)
+        let stretch = reduced || scrub == nil ? 0 : 0.025 + 0.075 * velocity
 
-            HStack(spacing: 0) {
-            ForEach(options, id: \.option) { item in
-                let active = selection == item.option
+        HStack(spacing: 0) {
+            ForEach(options.indices, id: \.self) { idx in
+                let item = options[idx]
                 Button {
-                    if selection != item.option {
-                        selection = item.option
-                        // 【返修批15】點按切換的水滴脈衝：瞬
-                        // 時 swell 後由 jelly 動畫（modifier）
-                        // 鬆弛回 1，與拖動放手同一語言。
-                        lensStretch = 1.14
-                        withAnimation(AppMotion.jelly) {
-                            lensStretch = 1
-                        }
-                    }
+                    if scrub == nil, selection != item.option { selection = item.option }
                 } label: {
                     HStack(spacing: 5) {
                         if let symbol = item.symbol {
-                            Image(systemName: symbol)
-                                .font(.system(size: fontSize - 1,
-                                              weight: .semibold))
+                            Image(systemName: symbol).font(.system(size: fontSize - 1, weight: .semibold))
                         }
                         Text(item.title)
-                            .font(.system(size: fontSize,
-                                          weight: active ? .semibold : .medium))
+                            .font(.system(size: fontSize, weight: idx == preview ? .semibold : .medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
-                    .foregroundStyle(active ? theme.accent
-                                            : theme.textPrimary)
+                    .foregroundStyle(idx == preview ? theme.accent : theme.textPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: height)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(active ? [.isSelected] : [])
+                .accessibilityAddTraits(idx == selected ? [.isSelected] : [])
             }
-            .padding(2)
         }
-        }
-        .background {
-            GlassSurface(shape: Capsule(), theme: theme,
-                         glassOpacity: glassOpacity)
-        }
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { newWidth in
-            containerWidth = newWidth
-        }
-        .simultaneousGesture(segmentDrag)
-        // 【返修批13】切換觸感收歸組件統一發（tap 4ms）：
-        // 批 12 只有頂欄模式靠 Binding 側自帶 6ms、其餘
-        // 分段全無回饋；統一後所有分段切換同手感，模式
-        // Binding 內的舊震動已移除防雙響。
-        .onChange(of: selection) { _, _ in
-            HapticsEngine.shared.tap(milliseconds: 4)
-        }
-    }
-
-    /// 鏡片拖動（返修批15，語義見 struct 頭註）：坐標
-    /// 空間 .local ＝組件自身座標，與鏡片 offset 同系。
-    private var segmentDrag: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .local)
-            .onChanged { value in
-                guard segWidth > 0, options.count > 1
-                else { return }
-                if !dragging && !dragRejected {
-                    let w = value.translation.width
-                    let h = value.translation.height
-                    if abs(w) > 4 && abs(w) >= abs(h) {
-                        dragging = true
-                    } else if abs(h) > 6 {
-                        dragRejected = true
+        .padding(2)
+        .background(alignment: .leading) {
+            if segment > 2 {
+                ZStack {
+                    if solid {
+                        Capsule().fill(theme.accent.opacity(0.22))
                     } else {
-                        return
+                        Capsule().fill(theme.accent.opacity(scrub == nil ? 0.105 : 0.18))
+                            .glassEffect(theme.lensGlass, in: Capsule())
                     }
+                    Capsule().strokeBorder(theme.glassPressedStrokeGradient(scrub != nil), lineWidth: 1)
                 }
-                guard dragging else { return }
-                // 鏡片中心跟指、鉗在軌道內（中心域與靜止
-                // 首尾格同界；拉伸的視覺外溢由 scale 的中
-                // 心錨定自然給出，如水滴鼓出）。
-                let half = (segWidth - 2) / 2
-                let cx = min(max(value.location.x, 3 + half),
-                             containerWidth - 3 - half)
-                dragLensX = cx - half
-                // 拉伸由水平速度驅動（pt/s，上限 0.45），
-                // 逐事件向目標靠攏 35%（低通防抖）。
-                let target = 1 + min(abs(value.velocity.width) / 2400, 0.45)
-                lensStretch += (target - lensStretch) * 0.35
-                // 越格即時切換：鏡片中心所在格即選中格。
-                let idx = min(max(Int((cx - 2) / segWidth), 0),
-                              options.count - 1)
-                if options[idx].option != selection {
-                    selection = options[idx].option
-                }
+                .frame(width: segment - 2, height: height - 2)
+                .shadow(color: .black.opacity(0.13), radius: 3, y: 1)
+                .scaleEffect(x: 1 + stretch, y: 1 - stretch * 0.38)
+                .offset(x: 3 + offset)
+                .animation(scrub == nil && !reduced ? AppMotion.lens : nil, value: offset)
+                .animation(scrub == nil && !reduced ? AppMotion.jelly : nil, value: stretch)
+                .allowsHitTesting(false)
             }
-            .onEnded { value in
-                let wasDragging = dragging
-                dragging = false
-                dragRejected = false
-                guard wasDragging, segWidth > 0 else { return }
-                let half = (segWidth - 2) / 2
-                let cx = min(max(value.location.x, 3 + half),
-                             containerWidth - 3 - half)
-                let idx = min(max(Int((cx - 2) / segWidth), 0),
-                              options.count - 1)
-                if options[idx].option != selection {
-                    selection = options[idx].option
+        }
+        .glassBackground(in: Capsule(), theme: theme, glassOpacity: glassOpacity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 10, coordinateSpace: .local)
+                .updating($scrub) { drag, state, transaction in
+                    transaction.animation = nil
+                    state = isHorizontal(drag) ? drag : nil
                 }
-                // 歸位：dragLensX 歸 nil → displayedLensX
-                // 回選中格靜止位，dragging 已 false、lens
-                // 彈簧經 modifier 接管；拉伸以 jelly 鬆弛。
-                dragLensX = nil
-                withAnimation(AppMotion.jelly) {
-                    lensStretch = 1
+                .onEnded { drag in
+                    guard isHorizontal(drag) else { return }
+                    let next = options[index(at: drag.location.x)].option
+                    if selection != next { selection = next }
                 }
-            }
+        )
+        .onChange(of: selection) { _, _ in HapticsEngine.shared.tap(milliseconds: 4) }
     }
 }
-
 
 /// 捲動列晶片的玻璃選中態（收藏／目標／速度預置等橫滑列
 /// 內的晶片無法跨項拖動，鏡片改以逐片同款亮玻璃呈現，
@@ -832,12 +734,13 @@ extension Color {
 /// 手時帶一次 overshoot 回彈，如水滴受壓復原；亮度提
 /// 升即規範的「按壓折射亮度增強」。
 struct GlassPressButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .brightness(configuration.isPressed ? 0.12 : 0)
-            .saturation(configuration.isPressed ? 1.15 : 1)
-            .animation(AppMotion.jelly,
-                       value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.972 : 1)
+            .brightness(configuration.isPressed ? 0.065 : 0)
+            .animation(reduced ? nil : (configuration.isPressed
+                ? .easeOut(duration: 0.085) : AppMotion.jelly), value: configuration.isPressed)
     }
 }

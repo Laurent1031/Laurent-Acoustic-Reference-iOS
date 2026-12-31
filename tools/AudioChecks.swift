@@ -8,6 +8,15 @@ enum AudioChecks {
     }
 
     static func main() {
+        var hold = PitchHold()
+        for n in 0...12 {
+            precondition(!hold.update(target: 69, inTune: true, at: Double(n) / 20))
+        }
+        precondition(hold.update(target: 69, inTune: true, at: 0.65))
+        precondition(!hold.update(target: 70, inTune: true, at: 0.70))
+        precondition(!hold.update(target: 70, inTune: true, at: 1.55))
+        precondition(!hold.update(target: nil, inTune: false, at: 1.65))
+        precondition(!hold.update(target: 70, inTune: true, at: 1.75))
         let detector = PitchDetector()
         for rate in [44100.0, 48000.0, 96000.0] {
             for hz in [110.0, 440.0, 442.0, 1567.9817] {

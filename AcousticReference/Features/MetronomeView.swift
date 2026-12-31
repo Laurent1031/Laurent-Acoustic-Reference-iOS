@@ -16,6 +16,7 @@ struct MetronomeView: View {
     @ObservedObject var viewModel: MetronomeViewModel
     @ObservedObject var store: AppStore
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     @FocusState private var editingBpm: Bool
     @State private var showEditor = false
@@ -270,12 +271,13 @@ struct MetronomeView: View {
         let theme: TunerTheme
         let glassOpacity: Int
         @ObservedObject var pulse: PulseRenderState
+        @Environment(\.accessibilityReduceMotion) private var reduced
 
         var body: some View {
             let base: CGFloat = lvl == 3 ? 44 : lvl == 2 ? 40 : lvl == 1 ? 35 : 31
             let diameter = min(base, max(24, slot - 10))
             let p = isCurrent ? pulse.value : 0
-            let sb: Double = lvl == 3 ? 0.14 : lvl == 2 ? 0.10 : 0.07
+            let sb: Double = reduced ? 0 : (lvl == 3 ? 0.09 : lvl == 2 ? 0.065 : 0.045)
             // 亮起漸層走主題 token（補強段）：預備拍橙、強拍綠、
             // 其餘藍；樂池暗紅主題下三者全收斂為紅譜（見 TunerTheme）。
             let litColors: [Color] = pulse.isCountIn && isCurrent
@@ -299,7 +301,7 @@ struct MetronomeView: View {
                             startRadius: 2,
                             endRadius: 34))
                         .frame(width: 68, height: 68)
-                        .scaleEffect(0.85 + p * 0.3)
+                        .scaleEffect(reduced ? 1 : 0.85 + p * 0.3)
                         .allowsHitTesting(false)
                     // 本體（依等級的母本樣式）。
                     dotBody
@@ -371,7 +373,24 @@ struct MetronomeView: View {
     /// 轉盤＋里程表（返修批3 抽出獨立 View）：觀察 VM 的
     /// 設定級狀態與 dial 渲染狀態；里程表 spring 幀只重繪
     /// 本 View、不牽動整頁（拖動卡頓修復的一半）。
+    // Only this inner ring observes the beat envelope at display refresh rate.
+    private struct BeatRim: View {
+        @ObservedObject var pulse: PulseRenderState
+        let theme: TunerTheme
+        @Environment(\.accessibilityReduceMotion) private var reduced
+
+        var body: some View {
+            let p = pulse.level == 0 || reduced ? 0.0 : pulse.value
+            let tint = pulse.isCountIn ? theme.warn : (pulse.level == 3 ? theme.ok : theme.accent)
+            Circle()
+                .strokeBorder(tint.opacity(p * (pulse.level == 3 ? 0.76 : 0.42)), lineWidth: 1.6)
+                .padding(5 + 9 * p)
+                .allowsHitTesting(false)
+        }
+    }
+
     struct BpmDialView: View {
+        @Environment(\.accessibilityReduceMotion) private var reduced
         @ObservedObject var viewModel: MetronomeViewModel
         @ObservedObject var dial: DialRenderState
         let theme: TunerTheme
@@ -379,10 +398,14 @@ struct MetronomeView: View {
         let onTapNumber: () -> Void
 
         var body: some View {
-            let ratio = Double(viewModel.settings.bpm - MetronomeSettings.bpmMin)
+            let target = Double(viewModel.settings.bpm - MetronomeSettings.bpmMin)
                 / Double(viewModel.settings.bpmMaxNow - MetronomeSettings.bpmMin)
+            let ratio = reduced ? target : min(1, max(0, dial.faderRatio))
             return ZStack {
-                Circle().fill(theme.accent.opacity(theme.isDark ? 0.055 : 0.04))
+                Circle().fill(RadialGradient(colors: [theme.accent.opacity(0.02), theme.accent.opacity(0.11)],
+                                             center: .center, startRadius: size * 0.28, endRadius: size * 0.5))
+                GlassFinish(shape: Circle(), theme: theme)
+                BeatRim(pulse: viewModel.pulseRender, theme: theme)
                 Circle().stroke(theme.textMuted.opacity(0.22), lineWidth: 3)
                 Canvas { context, bounds in
                     let r = bounds.width / 2
@@ -403,8 +426,24 @@ struct MetronomeView: View {
                     .stroke(theme.accent,
                             style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                Circle()
+                    .fill(theme.accent)
+                    .overlay { Circle().strokeBorder(theme.glassTintBase, lineWidth: 1.5) }
+                    .frame(width: 10, height: 10)
+                    .offset(y: -size / 2)
+                    .rotationEffect(.degrees(ratio * 360))
+                    .allowsHitTesting(false)
                 VStack(spacing: 2) {
-                    odometer
+                    if reduced {
+                        Text(String(viewModel.settings.bpm))
+                            .font(.system(size: min(52, max(26, size * 0.30)), weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(theme.textPrimary)
+                            .contentShape(Rectangle())
+                            .gesture(numberDrag)
+                    } else {
+                        odometer
+                    }
                     Text("BPM")
                         .font(.system(size: 10, weight: .semibold))
                         .tracking(2)
@@ -553,6 +592,7 @@ struct MetronomeView: View {
     /// 推子（返修批3 抽出獨立 View）：填充比經 dial 發布，
     /// 拖動幀只重繪本 View（拖動卡頓修復的另一半）。
     struct BpmFaderView: View {
+        @Environment(\.accessibilityReduceMotion) private var reduced
         @ObservedObject var viewModel: MetronomeViewModel
         @ObservedObject var dial: DialRenderState
         let theme: TunerTheme
@@ -648,7 +688,9 @@ struct MetronomeView: View {
             .shadow(color: .black.opacity(adjusting ? 0.42 : (dark ? 0.28 : 0.10)),
                     radius: adjusting ? 22 : 15, x: 0, y: adjusting ? 20 : 12)
             .brightness(adjusting ? 0.05 : 0)
-            .scaleEffect(x: sx, y: sy)
+            .overlay { GlassFinish(shape: Capsule(), theme: theme) }
+            .scaleEffect(x: reduced ? 1 : sx, y: reduced ? 1 : sy)
+            .animation(reduced || adjusting ? nil : AppMotion.jelly, value: adjusting)
 
             Text("\(MetronomeSettings.bpmMin)")
                 .font(.system(size: 10, weight: .bold))
@@ -746,6 +788,7 @@ struct MetronomeView: View {
                 .buttonStyle(GlassPressButtonStyle())
                 .foregroundStyle(theme.textSecondary)
             Button(L10n.t("确定")) { commitEditor() }
+                .disabled(Int(editorText) == nil)
                 .buttonStyle(GlassPressButtonStyle())
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(theme.accent)
@@ -1153,6 +1196,8 @@ struct MetronomeView: View {
                 }
                 HStack(spacing: 10) {
                     Image(systemName: viewModel.isPlaying ? "stop.fill" : "play.fill")
+                        .contentTransition(.symbolEffect(.replace))
+                        .animation(reduced ? nil : AppMotion.capsule, value: viewModel.isPlaying)
                         .accessibilityHidden(true)
                     Text(viewModel.isPlaying ? L10n.t("停止节拍器") : L10n.t("启动节拍器"))
                         .lineLimit(1)
@@ -1163,6 +1208,7 @@ struct MetronomeView: View {
                 .frame(maxWidth: .infinity)
             }
             .frame(height: compact ? 50 : 52)
+            .overlay { GlassFinish(shape: RoundedRectangle(cornerRadius: 16), theme: theme) }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(GlassPressButtonStyle())

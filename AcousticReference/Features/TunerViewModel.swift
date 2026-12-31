@@ -236,7 +236,7 @@ final class TunerViewModel: ObservableObject {
     private var hadValidPitch = false
     private var lastStableCents: Double = 0
     private var ghostUntil: TimeInterval = 0
-    private var inTuneSince: TimeInterval?
+    private var pitchHold = PitchHold()
     /// 【返修批16】調音接近帶（值越大越近）：靜默（>25¢）／
     /// 接近（≤25¢）／臨近（≤10¢）／容差內。狀態機見
     /// updateProximityHaptics。
@@ -546,29 +546,14 @@ final class TunerViewModel: ObservableObject {
                    store.tunerSettings.tuningHapticsOn {
                     HapticsEngine.shared.tap(milliseconds: 14)
                 }
-                if let since = inTuneSince {
-                    if now - since >= 0.650, !render.noteLocked {
-                        render.noteLocked = true
-                        if drivesSideEffects {
-                            // 階段 6：鎖定棘輪專屬圖樣（形制沿母本
-                            // [8, 35, 16]，數值見 HapticPatternTable）。
-                            // 【返修批16】棘輪歸調音觸感層受
-                            // tuningHapticsOn 門控；鎖定音效走
-                            // soundsOn 體系、不受本開關影響。
-                            if store.tunerSettings.tuningHapticsOn {
-                                HapticsEngine.shared.inTuneLock()
-                            }
-                            // 母本 uiSound("lock")（行 9655，同呼叫點）。
-                            UISoundEngine.shared.play(.lock)
-                        }
-                    }
-                } else {
-                    inTuneSince = now
+            }
+            let confirmed = pitchHold.update(target: targetMidi, inTune: reading.isInTune, at: now)
+            if render.noteLocked != confirmed {
+                render.noteLocked = confirmed
+                if confirmed && drivesSideEffects {
+                    if store.tunerSettings.tuningHapticsOn { HapticsEngine.shared.inTuneLock() }
+                    UISoundEngine.shared.play(.lock)
                 }
-            } else {
-                inTuneSince = nil
-                // 【返修批18・A3】同值守衛（同上）。
-                if render.noteLocked { render.noteLocked = false }
             }
 
             stability.push(t: now, cents: reading.cents)
@@ -577,7 +562,7 @@ final class TunerViewModel: ObservableObject {
             // 註）：無音高連續幀每幀重寫 false 的發布省去，
             // 狀態值不變。
             if render.isInTune { render.isInTune = false }
-            inTuneSince = nil
+            pitchHold = PitchHold()
             if render.noteLocked { render.noteLocked = false }
             // 【返修批16】無音高：接近狀態機歸零，下次有聲
             // 重新由遠及近計帶。
@@ -1064,7 +1049,7 @@ final class TunerViewModel: ObservableObject {
         // 削波警示隨停止熄滅（無輸入即無過載可言）。
         render.clipWarning = false
         clipLastAboveRelease = -.infinity
-        inTuneSince = nil
+        pitchHold = PitchHold()
         hadValidPitch = false
         // 母本 reset 不清 ghost（靠 1.5 s 自然到期）；原生版停止時一併
         // 清除，避免 link 已停而淡出停在半途（視覺等價，註明差異）。
